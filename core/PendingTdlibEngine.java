@@ -6,6 +6,7 @@ import java.util.*;
  * labelled as preview and never simulate a real Telegram login. */
 public final class PendingTdlibEngine implements TelegramEngine {
  private Listener l;
+ private List<String[]> demoChats=new ArrayList<>();
  public void start(int apiId,String apiHash,Listener listener){l=listener;
   if(apiId<=0||apiHash==null||apiHash.trim().length()<16){
    l.onState(State.NEED_PHONE,"Numero e codice: le credenziali app le integra Nexiquar.");return;}
@@ -26,7 +27,7 @@ public final class PendingTdlibEngine implements TelegramEngine {
   c.add(new String[]{"news","LinkLoopChat News","Liquid Glass sobrio, layout Telegram","13:46","128","mv"});
   c.add(new String[]{"support","LinkLoopChat Supporto","Come funziona l'accesso con numero e codice","13:36","",""});
   c.add(new String[]{"foto","Foto e video","Tu: ecco le foto del drone","12:04","","t"});
-  l.onChats(c);savedMessages();
+  demoChats=c;l.onChats(c);savedMessages();
  }
  private void savedMessages(){
   l.onMessages("saved",Arrays.asList(
@@ -43,7 +44,13 @@ public final class PendingTdlibEngine implements TelegramEngine {
   else if(id.equals("news"))l.onMessages(id,Arrays.asList(
    "Novità: Liquid Glass del Nexiquar Store",
    "Android, Linux e Windows con la stessa grafica"));
-  else savedMessages();
+  else if(id.equals("saved"))savedMessages();
+  else{
+   String preview="Anteprima LinkLoopChat";
+   for(String[] c:demoChats)if(c[0].equals(id))preview=c[2];
+   l.onMessages(id,Arrays.asList(preview,
+    "Anteprima dichiarata: le chat vere arrivano con il motore TDLib"));
+  }
  }
  public void sendMessage(String chat,String text){l.onMessages(chat,Arrays.asList(text));}
 }
