@@ -18,8 +18,13 @@ Niente arcobaleno: sfondo blu notte neutro, vetro sobrio.
 - `accent`    #3390EC  link, badge, FAB, invio
 - `accent-2`  #4A6D9C  gradiente logo, blu ardesia sobrio
 - `hairline`  #FFFFFF14 separatori 1px
-- `glass`     grafite #232E3B→#141D27 opaco 67–75% + blur backdrop forte,
-            rifrazione minima (zoom 1,5%), rim 1px neutro 9–23%, speculare 9%
+- `glass`     grafite #232E3B→#141D27 adattivo al backdrop (colore medio
+            campionato, alpha per luminanza) + blur forte, rifrazione a
+            lente sui bordi (zoom 1,2%→9% in bande inset), speculare
+            diagonale, dispersione rim appena visibile, ombra 2 strati
+- `logo`      LinkLoopChat Liquid Composer v3 (`assets/logo.png` 1024,
+            `assets/icon.png` 512): login 84, titolo 30, icona adattiva
+            intera al 64% in safe zone su fondo sfocato dello stesso logo
 
 ## Tipografia (scala 8pt)
 - Titolo app 22 semibold · Nome chat 16 semibold · Anteprima 14 regular
@@ -41,9 +46,10 @@ campo, vocale/invio), Bubble (testo, ora+spunte in linea), DatePill,
 PinnedBar, LoginCard (logo loop, campi etichettati, CTA 48 r14).
 
 ## Regole
-- Vetro serio, non giocattoloso: backdrop campionato e sfocato forte,
-  rifrazione quasi impercettibile, tinta grafite opaca, rim neutro sottile,
-  speculare appena visibile, ombra contenuta. Solo elementi flottanti.
+- Vetro serio migliorato (liquidglassdesign.com): non glassmorphism statico
+  — il vetro rifrange come una lente ai bordi, prende lo speculare in
+  diagonale e adatta la tinta a ciò che passa sotto; resta grafite sobrio,
+  dispersione e riflessi appena visibili. Solo elementi flottanti.
 - Sfondo: aloni blu ardesia/grigio desaturati al 22% di opacità, niente
   viola saturo, niente arcobaleno, mai dietro il testo.
 - Ogni schermata Android/Linux/Windows usa gli stessi token e misure (dp=px).
