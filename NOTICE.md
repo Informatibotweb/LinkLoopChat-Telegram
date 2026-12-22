@@ -15,3 +15,9 @@ Le credenziali API (api_id/api_hash) di LinkLoopChat vengono integrate nell'app
 da Nexiquar in fase di build, come nei client pubblici: l'utente accede solo con
 numero di telefono e codice. Nel sorgente pubblico i valori sono vuoti
 (`core/AppCredentials.java`) e nessuna credenziale è committata.
+
+Componenti di terze parti inclusi nei pacchetti desktop:
+- TwelveMonkeys ImageIO WebP (BSD-3-Clause) — decodifica sticker WebP su PC.
+- JLayer / MP3SPI / Tritonus Share (LGPL) — player musicale interno MP3.
+- JOrbis / VorbisSPI (LGPL) — player musicale interno OGG Vorbis.
+- TDLib tdjson (Boost Software License 1.0), JNA (Apache-2.0/LGPL).
