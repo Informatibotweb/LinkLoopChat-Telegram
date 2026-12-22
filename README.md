@@ -2,7 +2,7 @@
 
 Client Telegram **non ufficiale** Nexiquar per Android, Linux e Windows.
 
-Versione provvisoria 0.8.1: correzione crash Android al ritorno dalla conversazione alla lista chat (campi persistenti staccati dal vecchio genitore prima del reinserimento) e conversazioni anteprima non più vuote. Base 0.8.0: logo LinkLoopChat fatto con Liquid Composer
+Versione provvisoria 0.9.0: vero Liquid Glass Apple chiaro (vetro trasparente con rifrazione sopra aurora chiara, come Telegram iOS nuovo nelle foto di Mattia) e icone grandi visibili — corretto il bug Android che rendeva le icone quasi invisibili (scala tratto). Tab bar a capsula h76 icone 30, composer h62, bottoni vetro 44. Base 0.8.1: fix crash Android.
 (`assets/logo.png`, icona adattiva in safe zone, logo vero nella card login
 e accanto al titolo) e Liquid Glass serio migliorato secondo i principi di
 liquidglassdesign.com: rifrazione a lente sui bordi (bande inset con zoom
