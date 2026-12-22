@@ -719,6 +719,10 @@ public final class TdlibEngine implements TelegramEngine {
   }
   return "";
  }
+ private String textOf(Object o){
+  if(o instanceof Map)return str(asMap(o).get("text"));
+  return str(o);
+ }
  private String usernameOf(Map<String,Object> o){
   String u=str(o.get("username"));if(!u.isEmpty())return u;
   Map<String,Object> usernames=asMap(o.get("usernames"));
@@ -759,7 +763,7 @@ public final class TdlibEngine implements TelegramEngine {
   Map<String,Object> u=users.get(meId);if(u==null)return;
   Map<String,Object> full=userFull.getOrDefault(meId,Collections.emptyMap());
   l.onProfile(new String[]{meId,userName(u),usernameOf(u),str(u.get("phone_number")),
-    str(full.get("bio")),userPhotoPath(u),userStatus(u),"private",
+    textOf(full.get("bio")),userPhotoPath(u),userStatus(u),"private",
     botCommands(full),""});
  }
  private void emitChatInfo(String chatId){
@@ -772,7 +776,7 @@ public final class TdlibEngine implements TelegramEngine {
    Map<String,Object> u=users.get(uid);
    Map<String,Object> full=userFull.getOrDefault(uid,Collections.emptyMap());
    if(u!=null){username=usernameOf(u);phone=str(u.get("phone_number"));}
-   bio=str(full.get("bio"));
+   bio=textOf(full.get("bio"));
    Map<String,Object> bot=asMap(full.get("bot_info"));
    String botDesc=str(bot.get("description"));
    if(!botDesc.isEmpty())bio=bio.isEmpty()?botDesc:bio+"\n"+botDesc;
@@ -786,13 +790,13 @@ public final class TdlibEngine implements TelegramEngine {
    if(g!=null){username=usernameOf(g);
     long n=longOf(g.get("member_count"));
     if(n>0)members=n+(chatType(c).equals("channel")?" iscritti":" membri");}
-   bio=str(full.get("description"));
+   bio=textOf(full.get("description"));
   }else if(tt.equals("chatTypeBasicGroup")){
    String gid=str(t.get("basic_group_id"));
    Map<String,Object> g=basicGroups.get(gid);
    Map<String,Object> full=basicGroupFull.getOrDefault(gid,Collections.emptyMap());
    if(g!=null){long n=longOf(g.get("member_count"));if(n>0)members=n+" membri";}
-   bio=str(full.get("description"));
+   bio=textOf(full.get("description"));
   }
   l.onChatInfo(chatId,new String[]{chatId,chatTitle(c),username,phone,bio,
     chatPhotoPath(c),chatSubtitle(c),chatType(c),commands,members});
