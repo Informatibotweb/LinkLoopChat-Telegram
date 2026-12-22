@@ -2,6 +2,7 @@ package app.nexiquar.linkloopchat;
 import javax.swing.*;import javax.swing.border.*;import java.awt.*;import java.awt.event.*;
 import java.awt.geom.*;import java.awt.image.BufferedImage;import java.io.*;import java.util.*;
 import javax.imageio.ImageIO;
+import app.nexiquar.linkloopchat.cloud.*;
 
 /** LinkLoopChat desktop (Linux/Windows) — client Telegram non ufficiale Nexiquar.
  *  Design system in DESIGN.md (specifica tipo Figma): layout del Telegram
@@ -28,6 +29,7 @@ public class Main implements TelegramEngine.Listener{
   chatSub=new JLabel(""),pinned=new JLabel("");
  JPanel pinBar;IconButton botCmdBtn;
  String replyTo=null;boolean recording=false;
+ DriveClient cloud=null;String cloudFolder=null;
  JTextField phone=new JTextField("+39"),code=new HintField(),msg=new HintField(),search=new HintField();
  JPasswordField password=new HintPassword();
  JPanel chatRows=new JPanel(),bubbleBox=new JPanel();
@@ -908,7 +910,7 @@ public class Main implements TelegramEngine.Listener{
  }
  void attachMenu(JComponent anchor){
   JPopupMenu m=new JPopupMenu();
-  String[][] items={{"☁️ Nexiquar Drive","drive"},{"🖼 Foto","photo"},
+  String[][] items={{"☁️ Nexiquar Cloud","drive"},{"🖼 Foto","photo"},
    {"🎬 Video","video"},{"📄 Documento","document"},{"🎵 Audio","audio"},
    {"📊 Sondaggio","sondaggio"},{"👤 Contatto","contatto"}};
   for(String[] it:items){JMenuItem i=new JMenuItem(it[0]);
@@ -916,14 +918,7 @@ public class Main implements TelegramEngine.Listener{
   m.show(anchor,0,-m.getPreferredSize().height);
  }
  void attach(String kind){
-  if(kind.equals("drive")){
-   String[] opts={"Scegli un file dal dispositivo","Apri Nexiquar Drive nel browser","Annulla"};
-   int c=JOptionPane.showOptionDialog(f,
-    "Scegli un file scaricato da Nexiquar Drive da inviare in questa chat, oppure apri Drive per scaricarlo.",
-    "Nexiquar Drive",0,JOptionPane.INFORMATION_MESSAGE,null,opts,opts[0]);
-   if(c==1){try{Desktop.getDesktop().browse(
-     new java.net.URI("https://nexicloud.netlify.app/drive"));}catch(Exception ex){}}
-   else if(c==0)pickFile("document");return;}
+  if(kind.equals("drive")){cloudPicker();return;}
   if(kind.equals("contatto")){
    if(profileData==null){engine.requestProfile();
     JOptionPane.showMessageDialog(f,"Carico il tuo profilo…");return;}
@@ -994,24 +989,173 @@ public class Main implements TelegramEngine.Listener{
  }
  JPanel infoPanel(String[] info){
   JPanel box=new JPanel();box.setLayout(new BoxLayout(box,BoxLayout.Y_AXIS));
-  box.setBorder(new EmptyBorder(10,24,10,24));
-  Avatar av=new Avatar(col(info,1),92,false);av.photoPath=col(info,5);
-  av.setAlignmentX(.5f);box.add(av);box.add(Box.createVerticalStrut(12));
-  JLabel name=lbl(col(info,1),21,TEXT,true);name.setAlignmentX(.5f);box.add(name);
-  if(!col(info,6).isEmpty()){
-   JLabel st=lbl(col(info,6),13.5f,SUB,false);st.setAlignmentX(.5f);
-   box.add(Box.createVerticalStrut(3));box.add(st);}
-  StringBuilder details=new StringBuilder();
-  if(!col(info,2).isEmpty())details.append("@").append(col(info,2)).append("\n");
-  if(!col(info,3).isEmpty())details.append(col(info,3)).append("\n");
-  if(!col(info,9).isEmpty())details.append(col(info,9)).append("\n");
-  if(!col(info,4).isEmpty())details.append("\n").append(col(info,4));
-  if(details.length()>0){
-   JLabel det=new JLabel("<html><div style='text-align:center;width:300px'>"
-     +escape(details.toString().trim()).replace("\n","<br>")+"</div></html>");
-   det.setFont(F(14.5f,false));det.setForeground(TEXT);det.setAlignmentX(.5f);
-   box.add(Box.createVerticalStrut(12));box.add(det);}
+  box.setOpaque(false);box.setBorder(new EmptyBorder(6,6,6,6));
+  box.setPreferredSize(new Dimension(430,640));
+  // Hero foto stile Telegram iOS
+  JPanel hero=new JPanel(null){
+   protected void paintComponent(Graphics g){
+    Graphics2D g2=(Graphics2D)g.create();
+    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+    g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+    int w=getWidth(),h=getHeight();
+    g2.clip(new RoundRectangle2D.Float(0,0,w,h,56,56));
+    BufferedImage ph=imageFor(col(info,5));
+    if(ph!=null){double scale=Math.max(w/(double)ph.getWidth(),h/(double)ph.getHeight());
+     int dw=(int)(ph.getWidth()*scale),dh=(int)(ph.getHeight()*scale);
+     g2.drawImage(ph,(w-dw)/2,(h-dh)/2,dw,dh,null);}
+    else{g2.setPaint(new LinearGradientPaint(0,0,w,h,new float[]{0f,.6f,1f},
+      new Color[]{ACCENT,VIOLET,new Color(0xFF,0x7A,0xB6)}));
+     g2.fillRect(0,0,w,h);
+     Avatar av=new Avatar(col(info,1),150,false);
+     av.setBounds(0,0,150,150);Graphics2D ag=(Graphics2D)g2.create();ag.translate(w/2-75,h/2-105);av.paint(ag);ag.dispose();}
+    g2.setPaint(new GradientPaint(0,(int)(h*.45),new Color(0,0,0,0),0,h,
+     new Color(0,0,0,165)));g2.fillRect(0,0,w,h);
+    g2.setColor(Color.WHITE);g2.setFont(F(27,true));
+    g2.drawString(col(info,1),22,h-44);
+    if(!col(info,6).isEmpty()){g2.setFont(F(14,false));
+     g2.setColor(new Color(255,255,255,230));
+     g2.drawString(col(info,6),22,h-20);}
+    g2.dispose();}};
+  hero.setOpaque(false);hero.setPreferredSize(new Dimension(418,360));
+  hero.setMaximumSize(new Dimension(418,360));hero.setAlignmentX(.5f);
+  box.add(hero);box.add(Box.createVerticalStrut(14));
+  GlassPanel card=new GlassPanel(26);
+  card.setLayout(new BoxLayout(card,BoxLayout.Y_AXIS));
+  card.setBorder(new EmptyBorder(8,20,8,20));
+  card.setAlignmentX(.5f);card.setMaximumSize(new Dimension(418,1000));
+  boolean bot=col(info,7).equals("bot");
+  boolean any=false;
+  if(!col(info,3).isEmpty()){addInfoRowD(card,"cellulare",col(info,3));any=true;}
+  if(!col(info,2).isEmpty()){addInfoRowD(card,"username","@"+col(info,2));any=true;}
+  if(!col(info,9).isEmpty()){addInfoRowD(card,"info",col(info,9));any=true;}
+  if(!col(info,4).isEmpty()){
+   addInfoRowD(card,bot?"descrizione":"bio",col(info,4));any=true;}
+  if(!any)addInfoRowD(card,"info","Nessuna informazione pubblica");
+  box.add(card);
   return box;
+ }
+ void addInfoRowD(JPanel card,String label,String value){
+  if(card.getComponentCount()>0){
+   JSeparator sep=new JSeparator();sep.setForeground(HAIR);
+   sep.setMaximumSize(new Dimension(380,1));card.add(sep);}
+  JPanel row=new JPanel();row.setLayout(new BoxLayout(row,BoxLayout.Y_AXIS));
+  row.setOpaque(false);row.setBorder(new EmptyBorder(10,0,10,0));
+  row.setAlignmentX(0f);
+  JLabel l=lbl(label,12,SUB,false);row.add(l);
+  JLabel v=new JLabel("<html><div style='width:360px'>"
+   +escape(value).replace("\n","<br>")+"</div></html>");
+  v.setFont(F(15,false));v.setForeground(ACCENT);row.add(v);
+  card.add(row);
+ }
+ // ---------- Picker Nexiquar Cloud diretto ----------
+ String cloudStr(java.util.Map<String,Object> it,String k){
+  Object v=it.get(k);return v==null?"":String.valueOf(v);}
+ void cloudPicker(){
+  if(cloud!=null&&cloud.loggedIn()){cloudList();return;}
+  JTextField user=new JTextField(
+   java.util.prefs.Preferences.userNodeForPackage(Main.class)
+    .get("cloudUser",""));
+  JPasswordField pass=new JPasswordField();
+  JPanel form=new JPanel();form.setLayout(new BoxLayout(form,BoxLayout.Y_AXIS));
+  form.add(lbl("Accedi con il tuo account Nexiquar: scegli il file qui "
+   +"e parte subito in chat.",13,SUB,false));
+  form.add(Box.createVerticalStrut(12));
+  form.add(lbl("ID utente Nexiquar",12,SUB,true));form.add(user);
+  form.add(Box.createVerticalStrut(10));
+  form.add(lbl("Password",12,SUB,true));form.add(pass);
+  form.setPreferredSize(new Dimension(380,170));
+  int c=JOptionPane.showConfirmDialog(f,form,"☁️ Nexiquar Cloud",
+   JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE);
+  if(c!=JOptionPane.OK_OPTION)return;
+  String u=user.getText().trim(),pw=new String(pass.getPassword());
+  if(u.isEmpty()||pw.isEmpty()){
+   JOptionPane.showMessageDialog(f,"Inserisci ID e password Nexiquar");return;}
+  new Thread(()->{try{
+    DriveClient dc=new DriveClient();dc.login(u,pw);cloud=dc;cloudFolder=null;
+    java.util.prefs.Preferences.userNodeForPackage(Main.class)
+     .put("cloudUser",u);
+    SwingUtilities.invokeLater(this::cloudList);
+   }catch(Exception e){SwingUtilities.invokeLater(()->
+    JOptionPane.showMessageDialog(f,"Accesso non riuscito: "+e.getMessage(),
+     "Nexiquar Cloud",JOptionPane.ERROR_MESSAGE));}}).start();
+ }
+ void cloudList(){
+  DefaultListModel<String> model=new DefaultListModel<>();
+  java.util.List<java.util.Map<String,Object>> shown=new ArrayList<>();
+  JTextField q=new JTextField();
+  Runnable render=()->{
+   model.clear();shown.clear();
+   String needle=q.getText().trim().toLowerCase(Locale.ITALIAN);
+   java.util.List<java.util.Map<String,Object>> items=new ArrayList<>();
+   for(java.util.Map<String,Object> it:cloud.miei()){
+    if(Boolean.TRUE.equals(it.get("cestinato")))continue;
+    boolean folder=cloudStr(it,"tipo").equals("cartella");
+    if(needle.isEmpty()){
+     String parent=cloudStr(it,"genitore");
+     if(cloudFolder==null?!parent.isEmpty()&&!parent.equals("root")
+        :!parent.equals(cloudFolder))continue;
+    }else if(folder||!cloudStr(it,"nome").toLowerCase(Locale.ITALIAN)
+        .contains(needle))continue;
+    items.add(it);}
+   items.sort((a,b)->{
+    boolean fa=cloudStr(a,"tipo").equals("cartella");
+    boolean fb=cloudStr(b,"tipo").equals("cartella");
+    if(fa!=fb)return fa?-1:1;
+    return cloudStr(a,"nome").compareToIgnoreCase(cloudStr(b,"nome"));});
+   for(java.util.Map<String,Object> it:items){
+    shown.add(it);
+    boolean folder=cloudStr(it,"tipo").equals("cartella");
+    long size=0;try{size=(long)Double.parseDouble(cloudStr(it,"size"));}
+    catch(Exception ignored){}
+    model.addElement((folder?"📁 ":"📄 ")+cloudStr(it,"nome")
+     +(folder?"":"   ·   "+fmtSize(String.valueOf(size))));}
+   if(items.isEmpty())model.addElement("Nessun file qui");};
+  render.run();
+  q.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
+   public void insertUpdate(javax.swing.event.DocumentEvent e){render.run();}
+   public void removeUpdate(javax.swing.event.DocumentEvent e){render.run();}
+   public void changedUpdate(javax.swing.event.DocumentEvent e){render.run();}});
+  JList<String> list=new JList<>(model);list.setFont(F(15,false));
+  list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+  JPanel box=new JPanel(new BorderLayout(0,10));
+  box.add(q,BorderLayout.NORTH);
+  JScrollPane scroll=new JScrollPane(list);
+  scroll.setPreferredSize(new Dimension(460,420));box.add(scroll);
+  String[] opts=cloudFolder!=null
+   ?new String[]{"Apri / Invia","Indietro","Chiudi"}
+   :new String[]{"Apri / Invia","Chiudi"};
+  int c=JOptionPane.showOptionDialog(f,box,"☁️ Nexiquar Cloud",
+   JOptionPane.DEFAULT_OPTION,JOptionPane.PLAIN_MESSAGE,null,opts,opts[0]);
+  if(cloudFolder!=null&&c==1){
+   String parent=null;
+   for(java.util.Map<String,Object> it:cloud.miei())
+    if(cloudStr(it,"id").equals(cloudFolder)){
+     String p=cloudStr(it,"genitore");
+     parent=p.isEmpty()||p.equals("root")?null:p;}
+   cloudFolder=parent;cloudList();return;}
+  if(c!=0)return;
+  int idx=list.getSelectedIndex();
+  if(idx<0||idx>=shown.size())return;
+  java.util.Map<String,Object> it=shown.get(idx);
+  if(cloudStr(it,"tipo").equals("cartella")){
+   cloudFolder=cloudStr(it,"id");cloudList();return;}
+  String name=cloudStr(it,"nome");
+  new Thread(()->{try{
+    byte[] bytes=cloud.download(it,null);
+    String safe=name.replaceAll("[^A-Za-z0-9._-]+","_");
+    if(safe.isEmpty())safe="file";
+    File out=File.createTempFile("cloud-","-"+safe);
+    try(FileOutputStream os=new FileOutputStream(out)){os.write(bytes);}
+    String mime=cloudStr(it,"mime");
+    String kind=mime.startsWith("image/")?"photo"
+     :mime.startsWith("video/")?"video"
+     :mime.startsWith("audio/")?"audio":"document";
+    engine.sendFile(current,out.getAbsolutePath(),kind);
+    SwingUtilities.invokeLater(()->
+     JOptionPane.showMessageDialog(f,name+" inviato in chat ✓"));
+   }catch(Exception e){SwingUtilities.invokeLater(()->
+    JOptionPane.showMessageDialog(f,"Invio non riuscito: "+e.getMessage(),
+     "Nexiquar Cloud",JOptionPane.ERROR_MESSAGE));}}).start();
  }
  void chatInfoDialog(){
   engine.requestChatInfo(current);
