@@ -289,6 +289,14 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   e.setTextColor(TEXT);e.setHintTextColor(SUB);e.setSingleLine(true);
   e.setBackground(null);e.setInputType(type);
   e.setPadding(dp(4),0,dp(4),0);return e;}
+ // I campi persistenti (login, ricerca, composer) sopravvivono al cambio
+ // schermata: prima di reinserirli vanno staccati dal vecchio genitore,
+ // altrimenti Android lancia "child already has a parent".
+ View detach(View v){
+  ViewParent p=v.getParent();
+  if(p instanceof ViewGroup)((ViewGroup)p).removeView(v);
+  return v;
+ }
  LinearLayout pillField(EditText e,String ic){
   LinearLayout p=new LinearLayout(this){protected void onDraw(Canvas c){
    Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG);pt.setColor(SEARCH);
@@ -299,7 +307,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   if(ic!=null){View iv=new View(this){protected void onDraw(Canvas c){
     icon(c,ic,getWidth()/2f,getHeight()/2f,dp(19),SUB);}};
    p.addView(iv,lp(dp(22),dp(22)));}
-  p.addView(e,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1));
+  p.addView(detach(e),new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1));
   return p;
  }
  Button primary(String t){
@@ -578,7 +586,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   composer.addView(emoji,lp(dp(40),dp(40)));
   composer.addView(attach,lp(dp(40),dp(40)));
   msg.setTextSize(15.5f);
-  composer.addView(msg,new LinearLayout.LayoutParams(0,dp(40),1));
+  composer.addView(detach(msg),new LinearLayout.LayoutParams(0,dp(40),1));
   IconBtn mic=new IconBtn("mic");mic.setOnClickListener(v->voice(mic));
   IconBtn send=new IconBtn("send");send.solid=true;
   send.setOnClickListener(v->doSend());
