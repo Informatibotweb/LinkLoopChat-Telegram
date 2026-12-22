@@ -2,8 +2,10 @@
 
 Client Telegram **non ufficiale** Nexiquar per Android, Linux e Windows.
 
-Versione provvisoria 0.6.0: design rifatto da zero con specifica tipo Figma
-(`DESIGN.md`: token colore, scala tipografica, griglia 8pt, componenti).
+Versione provvisoria 0.7.0: Liquid Glass serio e professionale, non giocattoloso: tinta grafite
+opaca, blur forte, rifrazione minima, rim neutro sottile, speculare
+appena visibile, raggi ridotti, sfondo blu ardesia desaturato.
+Specifica in `DESIGN.md`.
 Layout del Telegram ufficiale nuovo — lista chat piatta con avatar
 online/verificato/muto/spunte/badge a pillola, ricerca "Cerca chat", chip
 cartelle, FAB, tab bar flottante — con il Liquid Glass del Nexiquar Store
