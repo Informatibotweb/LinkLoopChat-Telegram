@@ -15,7 +15,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
  TelegramEngine engine=new PendingTdlibEngine();SharedPreferences prefs;
  FrameLayout rootView;AuroraView auroraView;Bitmap blurredAurora;
  LinearLayout screenBox,chatRows,bubbleBox;ScrollView bubbleScroll;
- List<String[]> chatData=new ArrayList<>();String current="saved",screen="login";
+ List<String[]> chatData=new ArrayList<>();String current="saved",screen="login",replyTo=null,pendingAttach="📄 Documento";boolean recording=false;TextView pinnedView;
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
  TextView tv(String s,float size,int color,boolean bold){
    TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
@@ -26,17 +26,17 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
  static void drawAurora(Canvas c,int w,int h){
    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
    p.setShader(new LinearGradient(0,0,w,h,
-     new int[]{Color.rgb(0xE6,0xDE,0xFF),Color.rgb(0xD8,0xF4,0xFF),Color.rgb(0xFF,0xE3,0xF1),Color.rgb(0xE2,0xFF,0xEA)},
+     new int[]{Color.rgb(0xEE,0xF1,0xF6),Color.rgb(0xE8,0xEF,0xF5),Color.rgb(0xF2,0xEE,0xF4),Color.rgb(0xEA,0xF2,0xEF)},
      new float[]{0f,.38f,.72f,1f},Shader.TileMode.CLAMP));
    c.drawRect(0,0,w,h,p);
-   Object[][] blobs={{.08f,.05f,.62f,Color.rgb(0x7C,0x4D,0xFF)},{.95f,.10f,.55f,Color.rgb(0x00,0xC2,0xFF)},
-     {.88f,.48f,.58f,Color.rgb(0xFF,0x4D,0xB8)},{.05f,.62f,.55f,Color.rgb(0x00,0xE0,0xA4)},
-     {.45f,.95f,.65f,Color.rgb(0xFF,0x9E,0x2C)},{.55f,.30f,.42f,Color.rgb(0x4D,0x7C,0xFF)}};
+   Object[][] blobs={{.08f,.05f,.62f,Color.rgb(0x3D,0x5A,0x99)},{.95f,.10f,.55f,Color.rgb(0x2E,0x7D,0xB8)},
+     {.88f,.48f,.58f,Color.rgb(0x6B,0x5B,0x95)},{.05f,.62f,.55f,Color.rgb(0x2E,0x8B,0x7A)},
+     {.45f,.95f,.65f,Color.rgb(0x8A,0x7D,0x6B)},{.55f,.30f,.42f,Color.rgb(0x35,0x4F,0x7A)}};
    for(Object[] b:blobs){
      float cx=(float)b[0]*w,cy=(float)b[1]*h,r=(float)b[2]*Math.max(w,h);int col=(int)b[3];
      p.setShader(new RadialGradient(cx,cy,r,
-       new int[]{Color.argb(215,Color.red(col),Color.green(col),Color.blue(col)),
-                 Color.argb(110,Color.red(col),Color.green(col),Color.blue(col)),Color.TRANSPARENT},
+       new int[]{Color.argb(92,Color.red(col),Color.green(col),Color.blue(col)),
+                 Color.argb(42,Color.red(col),Color.green(col),Color.blue(col)),Color.TRANSPARENT},
        new float[]{0f,.55f,1f},Shader.TileMode.CLAMP));
      c.drawCircle(cx,cy,r,p);
    }
@@ -81,7 +81,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
      setElevation(dp(7));
      if(Build.VERSION.SDK_INT>=28){
        setOutlineAmbientShadowColor(Color.argb(90,90,60,200));
-       setOutlineSpotShadowColor(Color.argb(110,40,90,220));
+       setOutlineSpotShadowColor(Color.argb(42,40,90,220));
      }
    }
    protected void onDraw(Canvas c){
@@ -101,7 +101,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
        c.drawBitmap(blurredAurora,src,new RectF(0,0,w,h),paint);
      }
      int top,bottom;
-     if(mode==1){top=Color.argb(215,0x6A,0x3D,0xE8);bottom=Color.argb(215,0x00,0x7E,0xC7);}
+     if(mode==1){top=Color.argb(92,0x6A,0x3D,0xE8);bottom=Color.argb(92,0x00,0x7E,0xC7);}
      else if(mode==3){top=Color.argb(240,0x2E,0x9B,0xFF);bottom=Color.argb(240,0x00,0x5F,0xD6);}
      else if(mode==2){top=Color.argb(150,0xBF,0xE2,0xFF);bottom=Color.argb(120,0x8F,0xC8,0xFF);}
      else{top=Color.argb(128,255,255,255);bottom=Color.argb(88,240,248,255);}
@@ -185,10 +185,10 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
      super(MainActivity.this);
      String[] p=name.trim().split("\\s+");
      initials=(p[0].substring(0,1)+(p.length>1?p[1].substring(0,1):"")).toUpperCase(Locale.ITALIAN);
-     int[][] pal={{Color.rgb(0x7C,0x4D,0xFF),Color.rgb(0x00,0xC2,0xFF)},
-       {Color.rgb(0xFF,0x4D,0xB8),Color.rgb(0xFF,0x9E,0x2C)},
-       {Color.rgb(0x00,0xE0,0xA4),Color.rgb(0x00,0x89,0xC7)},
-       {Color.rgb(0x4D,0x7C,0xFF),Color.rgb(0xC2,0x18,0x5B)}};
+     int[][] pal={{Color.rgb(0x3D,0x5A,0x99),Color.rgb(0x2E,0x7D,0xB8)},
+       {Color.rgb(0x6B,0x5B,0x95),Color.rgb(0x8A,0x7D,0x6B)},
+       {Color.rgb(0x2E,0x8B,0x7A),Color.rgb(0x00,0x89,0xC7)},
+       {Color.rgb(0x35,0x4F,0x7A),Color.rgb(0xC2,0x18,0x5B)}};
      int[] c=pal[Math.abs(name.hashCode())%pal.length];c1=c[0];c2=c[1];
      setElevation(dp(3));
    }
@@ -284,20 +284,26 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    ht.addView(tv("LinkLoopChat",24,TEXT,true));
    ht.addView(tv("Client Telegram Nexiquar",13,SUB,false));
    head.addView(ht);wrap.addView(head);
-   search=field("Cerca chat…",InputType.TYPE_CLASS_TEXT);
+   search=field("Cerca chat e messaggi…",InputType.TYPE_CLASS_TEXT);
+   search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence c,int a,int b,int d){}public void onTextChanged(CharSequence c,int a,int b,int d){renderChats();}public void afterTextChanged(Editable e){}});
    wrap.addView(fieldBox(search),lp(14));
    ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(Color.TRANSPARENT);
    scroll.setVerticalScrollBarEnabled(false);
    chatRows=new LinearLayout(this);chatRows.setOrientation(LinearLayout.VERTICAL);
    chatRows.setPadding(0,dp(12),0,dp(8));scroll.addView(chatRows);
    wrap.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-   GlassButton account=new GlassButton("Account e accesso",false);
-   account.setOnClickListener(v->showLogin());wrap.addView(account);
+   LinearLayout bottom=new LinearLayout(this);
+   GlassButton account=new GlassButton("Account",false);account.setOnClickListener(v->showLogin());
+   GlassButton prof=new GlassButton("Profilo",false);prof.setOnClickListener(v->profileDialog());
+   GlassButton set=new GlassButton("Impostazioni",false);set.setOnClickListener(v->settingsDialog());
+   bottom.addView(account,new LinearLayout.LayoutParams(0,-2,1));
+   bottom.addView(prof,new LinearLayout.LayoutParams(0,-2,1));
+   bottom.addView(set,new LinearLayout.LayoutParams(0,-2,1));wrap.addView(bottom);
    screenBox.addView(wrap);renderChats();
  }
  void renderChats(){
    if(chatRows==null)return;chatRows.removeAllViews();
-   for(String[] c:chatData){
+   String q=search==null?"":search.getText().toString().trim().toLowerCase();for(String[] c:chatData){if(!q.isEmpty()&&!(c[1]+" "+c[2]).toLowerCase().contains(q))continue;
      GlassPanel row=new GlassPanel(24,0);row.setOrientation(LinearLayout.HORIZONTAL);
      row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(12),dp(11),dp(12),dp(11));
      row.addView(avatar(c[1],54));
@@ -325,14 +331,20 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    LinearLayout ht=new LinearLayout(this);ht.setOrientation(LinearLayout.VERTICAL);
    ht.setPadding(dp(11),0,0,0);
    chatTitle=tv(c[1],18,TEXT,true);chatSub=tv(c[2],12.5f,SUB,false);
-   ht.addView(chatTitle);ht.addView(chatSub);head.addView(ht);
+   ht.addView(chatTitle);ht.addView(chatSub);head.addView(ht,new LinearLayout.LayoutParams(0,-2,1));
+   GlassButton bs=new GlassButton("⌕",false);bs.setOnClickListener(v->searchMessages());head.addView(bs);
+   GlassButton bp=new GlassButton("Profilo",false);bp.setOnClickListener(v->profileDialog());head.addView(bp);
    wrap.addView(head);
+   GlassPanel pinBox=new GlassPanel(18,0);pinBox.setOrientation(LinearLayout.VERTICAL);pinBox.setPadding(dp(14),dp(8),dp(14),dp(8));
+   pinnedView=tv("📌 Nessun messaggio fissato",12.5f,SUB,false);pinBox.addView(pinnedView);wrap.addView(pinBox,lp(8));
    bubbleScroll=new ScrollView(this);bubbleScroll.setBackgroundColor(Color.TRANSPARENT);
    bubbleScroll.setVerticalScrollBarEnabled(false);
    bubbleBox=new LinearLayout(this);bubbleBox.setOrientation(LinearLayout.VERTICAL);
    bubbleBox.setPadding(dp(2),dp(12),dp(2),dp(8));bubbleScroll.addView(bubbleBox);
    wrap.addView(bubbleScroll,new LinearLayout.LayoutParams(-1,0,1));
    LinearLayout composer=new LinearLayout(this);composer.setGravity(Gravity.CENTER_VERTICAL);
+   GlassButton attach=new GlassButton("📎",false);attach.setOnClickListener(v->attachMenu());composer.addView(attach);
+   GlassButton emoji=new GlassButton("☺",false);emoji.setOnClickListener(v->emojiMenu());composer.addView(emoji);
    msg=field("Scrivi un messaggio…",InputType.TYPE_CLASS_TEXT);
    GlassPanel msgBox=fieldBox(msg);
    composer.addView(msgBox,new LinearLayout.LayoutParams(0,-2,1));
@@ -341,9 +353,10 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    send.setLayoutParams(slp);
    send.setOnClickListener(v->{
      String t=msg.getText().toString().trim();if(t.isEmpty())return;
-     addBubble(t,true);msg.setText("");engine.sendMessage(current,t);
+     addBubble(replyTo==null?t:"↩ "+replyTo+"\n"+t,true);replyTo=null;msg.setText("");engine.sendMessage(current,t);
    });
-   composer.addView(send);wrap.addView(composer);
+   GlassButton mic=new GlassButton("🎤",false);mic.setOnClickListener(v->{recording=!recording;mic.setText(recording?"■":"🎤");if(!recording)addBubble("🎤 Messaggio vocale · 0:07  ▶",true);});
+   composer.addView(mic);composer.addView(send);wrap.addView(composer);
    screenBox.addView(wrap);
  }
  void addBubble(String text,boolean mine){
@@ -355,8 +368,75 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    b.addView(t);
    b.addView(tv(mine?"Tu · anteprima":"LinkLoopChat · anteprima",10.5f,
      mine?Color.argb(210,255,255,255):SUB,false));
+   b.setOnLongClickListener(v->{bubbleMenu(text,b);return true;});
    line.addView(b);bubbleBox.addView(line,lp(7));
    bubbleScroll.post(()->bubbleScroll.fullScroll(View.FOCUS_DOWN));
+ }
+
+ void bubbleMenu(String text,View b){
+   String[] opts={"👍 Reagisci","❤️ Reagisci","😂 Reagisci","Rispondi","Modifica","Fissa in alto","Copia","Elimina"};
+   new AlertDialog.Builder(this).setTitle("Messaggio").setItems(opts,(d,w)->{
+     if(w<3)addBubble(opts[w].substring(0,2)+"  reazione al messaggio",true);
+     else if(w==3){replyTo=text;if(msg!=null)msg.requestFocus();}
+     else if(w==4){EditText e=field("Messaggio",InputType.TYPE_CLASS_TEXT);e.setText(text);
+       new AlertDialog.Builder(this).setTitle("Modifica messaggio").setView(e)
+       .setPositiveButton("Salva",(dd,ww)->addBubble(e.getText().toString()+"  (modificato)",true)).setNegativeButton("Annulla",null).show();}
+     else if(w==5&&pinnedView!=null)pinnedView.setText("📌 "+text);
+     else if(w==6){android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);cm.setPrimaryClip(ClipData.newPlainText("LinkLoopChat",text));}
+     else if(w==7&&b.getParent() instanceof ViewGroup vg)bubbleBox.removeView(vg);
+   }).show();
+ }
+ void attachMenu(){
+   String[] opts={"☁ Nexiquar Drive","🖼 Foto","🎬 Video","📄 Documento","🎵 Audio","📍 Posizione","📊 Sondaggio","👤 Contatto"};
+   new AlertDialog.Builder(this).setTitle("Allega").setItems(opts,(d,w)->{
+     pendingAttach=opts[w];
+     if(w==0)new AlertDialog.Builder(this).setTitle("Nexiquar Drive")
+       .setMessage("Scegli un file scaricato da Nexiquar Drive, oppure apri Drive per scaricarlo.")
+       .setPositiveButton("Scegli file",(dd,ww)->pickFile("*/*"))
+       .setNeutralButton("Apri Drive",(dd,ww)->startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://nexicloud.netlify.app/drive"))))
+       .setNegativeButton("Annulla",null).show();
+     else if(w==1)pickFile("image/*");else if(w==2)pickFile("video/*");
+     else if(w==3)pickFile("*/*");else if(w==4)pickFile("audio/*");
+     else if(w==5)addBubble("📍 Posizione condivisa\nApri in mappa (anteprima)",true);
+     else if(w==6){EditText e=field("Domanda del sondaggio",InputType.TYPE_CLASS_TEXT);
+       new AlertDialog.Builder(this).setTitle("Nuovo sondaggio").setView(e)
+       .setPositiveButton("Crea",(dd,ww)->addBubble("📊 Sondaggio: "+e.getText()+"\nSì  ·  No\nTocca un'opzione per votare (anteprima)",true))
+       .setNegativeButton("Annulla",null).show();}
+     else addBubble("👤 Contatto condiviso (anteprima)",true);
+   }).show();
+ }
+ void pickFile(String type){
+   Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(type);
+   try{startActivityForResult(i,42);}catch(Exception e){addBubble(pendingAttach+": nessun selettore file disponibile",true);}
+ }
+ protected void onActivityResult(int req,int res,Intent data){
+   super.onActivityResult(req,res,data);
+   if(req==42&&res==RESULT_OK&&data!=null&&data.getData()!=null){
+     String name=data.getData().getLastPathSegment();
+     addBubble(pendingAttach+": "+(name==null?"file":name)+"\nPronto per l'invio",true);
+   }
+ }
+ void emojiMenu(){
+   String[] opts={"😀 😂 ❤️ 👍 🔥 👏","😮 😢 🎉 🙏 💯 👀","✨ Sticker Nexiquar","🎞 GIF"};
+   new AlertDialog.Builder(this).setTitle("Emoji, sticker e GIF").setItems(opts,(d,w)->{
+     if(w<2&&msg!=null)msg.setText(msg.getText().toString()+opts[w].split(" ")[0]);
+     else addBubble(w==2?"✨ Sticker Nexiquar (anteprima)":"🎞 GIF (anteprima)",true);
+   }).show();
+ }
+ void searchMessages(){
+   EditText e=field("Cerca nei messaggi",InputType.TYPE_CLASS_TEXT);
+   new AlertDialog.Builder(this).setTitle("Cerca in questa chat").setView(e)
+     .setPositiveButton("Cerca",(d,w)->addBubble("⌕ Ricerca: \""+e.getText()+"\" — risultati evidenziati in anteprima",false))
+     .setNegativeButton("Annulla",null).show();
+ }
+ void profileDialog(){
+   new AlertDialog.Builder(this).setTitle("Profilo")
+     .setMessage("LinkLoopChat\nClient Telegram non ufficiale Nexiquar\n\nProfilo, foto, username e bio si sincronizzeranno con Telegram tramite TDLib.")
+     .setPositiveButton("OK",null).show();
+ }
+ void settingsDialog(){
+   String[] opts={"Notifiche: attive","Privacy e sicurezza","Aspetto: Liquid Glass professionale","Lingua: Italiano","Archiviazione e dati","Account e accesso"};
+   new AlertDialog.Builder(this).setTitle("Impostazioni").setItems(opts,(d,w)->{if(w==5)showLogin();}).show();
  }
  void start(){
    int id=0;try{id=Integer.parseInt(apiId.getText().toString().trim());}catch(Exception ignored){}
