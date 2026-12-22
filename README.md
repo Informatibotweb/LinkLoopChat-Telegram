@@ -2,7 +2,7 @@
 
 Client Telegram **non ufficiale** Nexiquar per Android, Linux e Windows.
 
-Versione provvisoria 0.1.0: interfaccia chat e flusso di accesso predisposti secondo gli stati TDLib:
+Versione provvisoria 0.2.0: interfaccia chat professionale in vero Liquid Glass (stesso motore grafico del Nexiquar Store: aurora, backdrop campionato e sfocato, rifrazione, speculare, rim light) su Android, Linux e Windows; flusso di accesso predisposto secondo gli stati TDLib:
 
 1. api_id e api_hash inseriti dall'utente e salvati solo sul dispositivo
 2. numero di telefono
