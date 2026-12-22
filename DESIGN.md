@@ -18,14 +18,17 @@ come una lente; niente grafite opaco, niente arcobaleno sul contenuto.
   ciano/rosa ai bordi, ombra morbida blu-grigia
 - `logo` LinkLoopChat Liquid Composer v3 (`assets/logo.png`)
 
-## Icone — GRANDI e visibili (fix 0.9.0)
-Bug 0.8.x Android: `u=s/dp(24)` rendeva il tratto quasi invisibile sul
-Redmi. Ora `u=s/24`, tratto 2.15 in unità griglia. Misure: tab 30,
-bottoni header/composer 27 in cerchio vetro 44, ricerca 22, invio 24,
-mute/spunte/pin 18, badge tab rosso 20. Mai icone piccole/grigie chiare.
+## Icone — misura Apple (fix 0.9.1)
+0.9.0 esagerava (screenshot Redmi: cerchi header/composer sovrapposti,
+glifi enormi, bolla "ciao" tagliata). Ora `u=s/24`, tratto sottile 1.65 in
+unità griglia. Misure: glifi header/composer 21 (invio 20) in cerchio vetro
+38 inset 2 dentro bottone 42, margini 4–6 tra i bottoni (microfono/invio
+separati), tab 25, ricerca 20, mute/spunte/pin 16, badge tab rosso 18.
+Bolla: min 108 in uscita / 96 in entrata, padding 14/9/14/7, riga meta
+ora+spunte (15) con gap 5 e margine sopra 3 — testo corto mai tagliato.
 
 ## Misure
 - Tab bar capsula flottante h76 r38, label 12, selezionato pillola blu
-- Composer capsula h62 r31 · Ricerca h48 · FAB 62 · Riga chat 72, avatar 54
+- Composer capsula h60 r31 · Ricerca h48 · FAB 62 · Riga chat 72, avatar 54
 - Titolo 26 · Nome 16 semibold · Anteprima 14 · Bolla 15
 - Ogni schermata Android/Linux/Windows stessi token e misure (dp=px).
