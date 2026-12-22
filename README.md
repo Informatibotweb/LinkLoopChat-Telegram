@@ -2,13 +2,15 @@
 
 Client Telegram **non ufficiale** Nexiquar per Android, Linux e Windows.
 
-Versione provvisoria 0.4.0: **grafica del Telegram ufficiale** — tema darkblue e
-nuova interfaccia Liquid Glass (lista chat scura, ricerca a pillola, barra
-inferiore in vetro flottante Chat/Contatti/Impostazioni/Profilo, composer in
-vetro) — ripresa dal codice libero del client ufficiale Android (GPLv2,
-https://github.com/DrKLO/Telegram) e desktop (GPLv3,
-https://github.com/telegramdesktop/tdesktop), con rebrand LinkLoopChat.
-Vedi NOTICE.md e LICENSE (GPLv2).
+Versione provvisoria 0.5.0: **layout del Telegram ufficiale** (titolo e menu,
+ricerca "Cerca chat" a pillola, Chat archiviate, righe chat con avatar, ora e
+badge, pulsante +, barra inferiore flottante Chat/Contatti/Impostazioni/
+Profilo) con la **grafica Liquid Glass del Nexiquar Store**: aurora scura
+dietro tutto, pannelli che campionano il backdrop, lo sfocano davvero
+(bitmap ridotta + box blur), lo rifrangono con zoom verso il centro, tinta
+vetro, riflesso speculare, rim light ciano/bianco/viola e ombre morbide
+colorate. Rebrand LinkLoopChat, nessun marchio Telegram. Vedi NOTICE.md e
+LICENSE (GPLv2).
 
 Funzioni: allega **Nexiquar Drive**, foto, video, documenti, audio, posizione,
 sondaggi, contatti; emoji/sticker/GIF, vocali, reazioni, rispondi/modifica/
