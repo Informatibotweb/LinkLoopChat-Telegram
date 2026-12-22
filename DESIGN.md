@@ -2,8 +2,10 @@
 
 Vero Liquid Glass Apple (iOS 26, come le foto di riferimento di Mattia:
 Telegram iOS nuovo chiaro): contenuto bianco/piatto, **vetro trasparente
-chiaro** solo sugli elementi flottanti — tab bar a capsula, composer,
-bottoni circolari, card login, pillola data. Dietro il vetro un'aurora
+chiaro su tutto** (1.2.0, richiesta Mattia): tab bar, composer, bottoni,
+card login, pillola data, righe chat, bolle, header, fogli/menu (niente
+dialoghi Android grigi), info persona hero foto + azioni/card vetro,
+picker Nexiquar Cloud. Dietro il vetro un'aurora
 chiara colorata (blu/viola/rosa/teal) che il vetro **rifrange ai bordi**
 come una lente; niente grafite opaco, niente arcobaleno sul contenuto.
 
