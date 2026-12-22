@@ -37,11 +37,12 @@ public class Main implements TelegramEngine.Listener{
   g.setPaint(new LinearGradientPaint(0,0,0,h,new float[]{0f,1f},
    new Color[]{new Color(0x10,0x1B,0x28),BG}));g.fillRect(0,0,w,h);
   Object[][] blobs={{.12f,-.05f,.55f,new Color(0x16,0x32,0x4A)},
-   {.95f,.02f,.5f,new Color(0x23,0x2E,0x3B)},{.55f,1.08f,.6f,new Color(0x12,0x2A,0x36)}};
+   {.95f,.02f,.5f,new Color(0x23,0x2E,0x3B)},{.55f,1.08f,.6f,new Color(0x12,0x2A,0x36)},
+   {.5f,.98f,.5f,new Color(0x1D,0x3A,0x52)},{.08f,.92f,.42f,new Color(0x1A,0x30,0x44)}};
   for(Object[] b:blobs){float cx=(float)b[0]*w,cy=(float)b[1]*h,r=(float)b[2]*Math.max(w,h);
    Color c=(Color)b[3];
    g.setPaint(new RadialGradientPaint(cx,cy,r,new float[]{0f,1f},
-    new Color[]{new Color(c.getRed(),c.getGreen(),c.getBlue(),56),new Color(0,0,0,0)}));
+    new Color[]{new Color(c.getRed(),c.getGreen(),c.getBlue(),84),new Color(0,0,0,0)}));
    g.fillOval((int)(cx-r),(int)(cy-r),(int)(2*r),(int)(2*r));}
  }
  static void ensureBg(int w,int h){
@@ -62,36 +63,98 @@ public class Main implements TelegramEngine.Listener{
    small=out;}
   blurred=small;
  }
- /** Vetro Liquid Glass Store: backdrop sfocato campionato + rifrazione + rim. */
+ // ---- Logo LinkLoopChat fatto con Liquid Composer (assets/logo.png nel jar) ----
+ static BufferedImage logoImg;
+ static BufferedImage logo(){
+  if(logoImg!=null)return logoImg;
+  try{java.io.InputStream in=Main.class.getResourceAsStream("/logo.png");
+   if(in!=null){logoImg=ImageIO.read(in);in.close();}}catch(Exception ignored){}
+  if(logoImg==null)for(String f:new String[]{"icon.png","assets/icon.png",
+    System.getProperty("user.dir")+"/icon.png"})
+   try{File ff=new File(f);if(ff.isFile()){logoImg=ImageIO.read(ff);break;}}catch(Exception ignored){}
+  return logoImg;}
+ static JComponent logoView(int size){
+  JComponent v=new JComponent(){protected void paintComponent(Graphics g){
+   Graphics2D g2=(Graphics2D)g.create();
+   g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+   g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+   int w=getWidth(),h=getHeight();
+   g2.setColor(new Color(0,0,0,64));
+   g2.fill(new RoundRectangle2D.Float(1,3,w-2,h-3,w*.44f,w*.44f));
+   BufferedImage im=logo();
+   if(im!=null){g2.clip(new RoundRectangle2D.Float(0,0,w,h,w*.44f,w*.44f));
+    g2.drawImage(im,0,0,w,h,null);}
+   else{g2.setPaint(new LinearGradientPaint(0,0,w,h,new float[]{0f,1f},
+     new Color[]{ACCENT,VIOLET}));
+    g2.fill(new RoundRectangle2D.Float(0,0,w,h,w*.44f,w*.44f));}
+   g2.dispose();}};
+  v.setPreferredSize(new Dimension(size,size));
+  v.setMinimumSize(new Dimension(size,size));
+  v.setMaximumSize(new Dimension(size,size));return v;}
+ /** Vetro serio migliorato (principi liquidglassdesign.com): backdrop
+  *  campionato e sfocato, rifrazione a lente sui bordi (bande inset con
+  *  zoom crescente), tinta grafite adattiva al colore/luminanza sotto,
+  *  speculare diagonale, rim con dispersione appena visibile, spessore. */
  static void paintGlass(Graphics g,Component c,int radius,int tintAlpha){
   Graphics2D g2=(Graphics2D)g.create();
   g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
   int w=c.getWidth(),h=c.getHeight();
-  g2.setColor(new Color(0,0,0,72));
-  g2.fill(new RoundRectangle2D.Float(1,3,w-2,h-3,radius*2,radius*2));
+  // ombra morbida a due strati (vetro sollevato, non piatto)
+  for(int i=0;i<2;i++){g2.setColor(new Color(0,0,0,i==0?38:56));
+   g2.fill(new RoundRectangle2D.Float(1,3+i*2,w-2,h-3,radius*2,radius*2));}
   g2.clip(new RoundRectangle2D.Float(.5f,.5f,w-1,h-1,radius*2,radius*2));
+  int avgR=0x1B,avgG=0x28,avgB=0x36;
   try{Component top=SwingUtilities.getRoot(c);ensureBg(top.getWidth(),top.getHeight());
    if(blurred!=null){Point loc=SwingUtilities.convertPoint(c,0,0,top);
     double sx=blurred.getWidth()/(double)Math.max(1,top.getWidth()),
            sy=blurred.getHeight()/(double)Math.max(1,top.getHeight());
-    float zoom=.015f;
-    int x0=Math.max(0,(int)((loc.x+w*zoom)*sx)),y0=Math.max(0,(int)((loc.y+h*zoom)*sy));
-    int x1=Math.min(blurred.getWidth(),(int)((loc.x+w*(1-zoom))*sx)),
-        y1=Math.min(blurred.getHeight(),(int)((loc.y+h*(1-zoom))*sy));
-    if(x1>x0&&y1>y0){g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+    g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
       RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-     g2.drawImage(blurred,0,0,w,h,x0,y0,x1,y1,null);}}
+    // rifrazione a lente: centro quasi fermo, bordi che piegano il backdrop
+    float[] zooms={.012f,.03f,.055f,.09f};
+    int[] insets={0,3,7,12};
+    for(int i=0;i<zooms.length;i++){
+     float zoom=zooms[i];int ins=Math.min(insets[i],Math.min(w,h)/4);
+     int dw=w-2*ins,dh=h-2*ins;if(dw<=0||dh<=0)continue;
+     int x0=Math.max(0,(int)((loc.x+ins+dw*zoom)*sx)),
+         y0=Math.max(0,(int)((loc.y+ins+dh*zoom)*sy));
+     int x1=Math.min(blurred.getWidth(),(int)((loc.x+ins+dw*(1-zoom))*sx)),
+         y1=Math.min(blurred.getHeight(),(int)((loc.y+ins+dh*(1-zoom))*sy));
+     if(x1>x0&&y1>y0)g2.drawImage(blurred,ins,ins,ins+dw,ins+dh,x0,y0,x1,y1,null);}
+    // tinta adattiva: campiona il colore medio sotto il vetro
+    long sr=0,sg=0,sb=0;int n=0;
+    for(int yy=0;yy<4;yy++)for(int xx=0;xx<6;xx++){
+     int bx=Math.min(blurred.getWidth()-1,Math.max(0,(int)((loc.x+w*(xx+.5)/6)*sx)));
+     int by=Math.min(blurred.getHeight()-1,Math.max(0,(int)((loc.y+h*(yy+.5)/4)*sy)));
+     int col=blurred.getRGB(bx,by);sr+=(col>>16)&255;sg+=(col>>8)&255;sb+=col&255;n++;}
+    if(n>0){avgR=(int)(sr/n);avgG=(int)(sg/n);avgB=(int)(sb/n);}}
   }catch(Exception ignored){}
-  g2.setPaint(new GradientPaint(0,0,new Color(0x23,0x2E,0x3B,tintAlpha),
-   0,h,new Color(0x14,0x1D,0x27,tintAlpha+18)));g2.fillRect(0,0,w,h);
-  g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,24),0,(int)(h*.38),
+  // grafite serio mescolato al colore sotto (desaturato), alpha per luminanza
+  int lum=(avgR*3+avgG*6+avgB)/10;
+  int alpha=Math.max(150,Math.min(196,tintAlpha-14+(lum>44?-14:10)));
+  Color topC=new Color((0x23*3+avgR)/4,(0x2E*3+avgG)/4,(0x3B*3+avgB)/4,alpha);
+  Color botC=new Color((0x14*3+avgR)/4,(0x1D*3+avgG)/4,(0x27*3+avgB)/4,Math.min(255,alpha+16));
+  g2.setPaint(new GradientPaint(0,0,topC,0,h,botC));g2.fillRect(0,0,w,h);
+  // speculare diagonale dall'alto-sinistra + linea di luce sul bordo superiore
+  g2.setPaint(new LinearGradientPaint(0,0,w*.75f,h*.9f,new float[]{0f,.45f,1f},
+   new Color[]{new Color(255,255,255,30),new Color(255,255,255,7),new Color(255,255,255,0)}));
+  g2.fillRect(0,0,w,h);
+  g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,26),0,(int)(h*.34),
    new Color(255,255,255,0)));g2.fillRect(0,0,w,h);
+  // spessore: ombra interna in basso
+  g2.setPaint(new GradientPaint(0,(int)(h*.72),new Color(0,0,0,0),0,h,new Color(0,0,0,34)));
+  g2.fillRect(0,0,w,h);
   g2.dispose();
   Graphics2D g3=(Graphics2D)g.create();
   g3.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+  // dispersione appena visibile: ciano a sinistra/alto, caldo a destra/basso
   g3.setStroke(new BasicStroke(1f));
+  g3.setColor(new Color(140,210,255,26));
+  g3.draw(new RoundRectangle2D.Float(.4f,.4f,w-1.6f,h-1.6f,radius*2,radius*2));
+  g3.setColor(new Color(255,196,170,18));
+  g3.draw(new RoundRectangle2D.Float(1.2f,1.2f,w-1.6f,h-1.6f,radius*2,radius*2));
   g3.setPaint(new LinearGradientPaint(0,0,w,h,new float[]{0f,.5f,1f},
-   new Color[]{new Color(255,255,255,58),new Color(255,255,255,22),new Color(190,205,220,34)}));
+   new Color[]{new Color(255,255,255,72),new Color(255,255,255,26),new Color(190,205,220,42)}));
   g3.draw(new RoundRectangle2D.Float(.8f,.8f,w-1.6f,h-1.6f,radius*2,radius*2));
   g3.dispose();
  }
@@ -237,7 +300,7 @@ public class Main implements TelegramEngine.Listener{
   p.add(field(t,hint));return p;
  }
  Main(boolean demo,String shot){
-  f.setDefaultCloseOperation(3);f.setSize(1180,760);
+  f.setDefaultCloseOperation(3);f.setSize(1180,760);if(logo()!=null)f.setIconImage(logo());
   f.setMinimumSize(new Dimension(940,600));f.setLocationRelativeTo(null);
   screens.setOpaque(false);
   screens.add(loginScreen(),"login");screens.add(chatScreen(),"chat");
@@ -267,19 +330,7 @@ public class Main implements TelegramEngine.Listener{
   card.setLayout(new BoxLayout(card,BoxLayout.Y_AXIS));
   card.setBorder(new EmptyBorder(34,36,28,36));
   card.setPreferredSize(new Dimension(420,648));
-  JComponent logo=new JComponent(){protected void paintComponent(Graphics g){
-    Graphics2D g2=(Graphics2D)g.create();
-    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-    g2.setPaint(new LinearGradientPaint(0,0,76,76,new float[]{0f,1f},
-     new Color[]{ACCENT,VIOLET}));g2.fillOval(2,2,72,72);
-    g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,36),0,40,new Color(255,255,255,0)));
-    g2.fillOval(2,2,72,72);
-    g2.setColor(Color.WHITE);g2.setStroke(new BasicStroke(5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-    g2.drawArc(18,18,40,40,40,250);g2.drawArc(18,18,40,40,220,250);
-    Path2D a=new Path2D.Float();a.moveTo(56,16);a.lineTo(58,30);a.lineTo(45,25);a.closePath();
-    g2.fill(a);Path2D b=new Path2D.Float();b.moveTo(20,60);b.lineTo(18,46);b.lineTo(31,51);
-    b.closePath();g2.fill(b);g2.dispose();}};
-  logo.setPreferredSize(new Dimension(76,76));logo.setMinimumSize(new Dimension(76,76));logo.setMaximumSize(new Dimension(76,76));
+  JComponent logo=logoView(84);
   logo.setAlignmentX(.5f);card.add(logo);card.add(Box.createVerticalStrut(16));
   JLabel title=lbl("LinkLoopChat",27,TEXT,true);title.setAlignmentX(.5f);card.add(title);
   JLabel sub=lbl("Accedi con il tuo numero Telegram",14.5f,SUB,false);
@@ -349,8 +400,11 @@ public class Main implements TelegramEngine.Listener{
   lh.setLayout(new BoxLayout(lh,BoxLayout.Y_AXIS));
   lh.setBorder(new EmptyBorder(14,16,10,16));
   JPanel titleRow=new JPanel(new BorderLayout());titleRow.setOpaque(false);
-  titleRow.setMaximumSize(new Dimension(400,36));
-  titleRow.add(lbl("LinkLoopChat",22,TEXT,true),BorderLayout.WEST);
+  titleRow.setMaximumSize(new Dimension(400,38));
+  JPanel titleLeft=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0));
+  titleLeft.setOpaque(false);titleLeft.add(logoView(30));
+  titleLeft.add(lbl("LinkLoopChat",22,TEXT,true));
+  titleRow.add(titleLeft,BorderLayout.WEST);
   JPanel ttools=new JPanel(new FlowLayout(FlowLayout.RIGHT,2,0));ttools.setOpaque(false);
   IconButton plus=new IconButton("plus",36);plus.addActionListener(e->contactsDialog());
   IconButton dots=new IconButton("dots",36);dots.addActionListener(e->settingsDialog());
