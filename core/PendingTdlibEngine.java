@@ -14,17 +14,20 @@ public final class PendingTdlibEngine implements TelegramEngine {
  public void sendPassword(String p){sendCode("");}
  private static String[] chat(String id,String title,String prev,String time,
    String unread,String flags,String type,String sub){
-  return new String[]{id,title,prev,time,unread,flags,"",type,sub,""};}
+  return chat(id,title,prev,time,unread,flags,type,sub,"","0");}
+ private static String[] chat(String id,String title,String prev,String time,
+   String unread,String flags,String type,String sub,String username,String forum){
+  return new String[]{id,title,prev,time,unread,flags,"",type,sub,"",username,forum};}
  private static String[] msg(String id,String text,boolean mine,String kind){
   return new String[]{id,text,mine?"1":"0",mine?"14:22":"14:21",kind,
-   "","","","","0","0","",""};}
+   "","","","","0","0","","","","","0"};}
  private void demo(){
   demoChats.clear();
   demoChats.add(chat("archived","Chat archiviate","LinkLoopChat News: nuova interfaccia","14:28","3","","archive",""));
   demoChats.add(chat("saved","Messaggi salvati","Tu: allega da Nexiquar Drive, foto, video…","14:22","","pt","saved","i tuoi messaggi"));
   demoChats.add(chat("nexiquar","Nexiquar","Client Telegram non ufficiale Nexiquar","14:14","6","vo","private","in linea"));
-  demoChats.add(chat("team","Team Nexiquar","Sara: la nuova grafica è pronta","13:58","2","o","group","3 membri"));
-  demoChats.add(chat("news","LinkLoopChat News","Liquid Glass sobrio, layout Telegram","13:46","128","mv","channel","canale"));
+  demoChats.add(chat("team","Team Nexiquar","Sara: la nuova grafica è pronta","13:58","2","of","group","3 membri","","1"));
+  demoChats.add(chat("news","LinkLoopChat News","Liquid Glass sobrio, layout Telegram","13:46","128","mv","channel","canale","linkloopchat","0"));
   demoChats.add(chat("support","LinkLoopChat Supporto","Come funziona l'accesso con numero e codice","13:36","","b","bot","bot"));
   demoChats.add(chat("foto","Foto e video","Tu: ecco le foto del drone","12:04","","t","private","ultimo accesso di recente"));
   l.onChats(demoChats);requestContacts();requestProfile();savedMessages();
@@ -33,14 +36,17 @@ public final class PendingTdlibEngine implements TelegramEngine {
   l.onMessages("saved",Arrays.asList(
    msg("1","Foto, sticker, video, documenti e audio veri da Telegram",false,"text"),
    new String[]{"5","Foto visibile in chat","0","14:23","photo",
-     "assets/logo.png","assets/logo.png","logo.png","image/png","0","0","",""},
+     "assets/logo.png","assets/logo.png","logo.png","image/png","0","0","","","","","","0"},
    new String[]{"6","Documento.pdf","1","14:24","document","","",
-     "Documento.pdf","application/pdf","204800","0","",""},
+     "Documento.pdf","application/pdf","204800","0","","","","","","0"},
    new String[]{"7","Messaggio vocale","0","14:25","voice","","","","",
-     "0","7","",""}));
+     "0","7","","","","","","0"},
+   new String[]{"8","😀","0","14:26","sticker","","","","image/webp",
+     "0","0","","","static","demo-set","demo-sticker-1","0"}));
  }
  public void openChat(String id){
   if(id.equals("saved")){savedMessages();return;}
+  if(id.equals("team")){requestTopics(id);return;}
   String title=id,prev="Anteprima LinkLoopChat";
   for(String[] c:demoChats)if(c[0].equals(id)){title=c[1];prev=c[2];}
   l.onMessages(id,Arrays.asList(
@@ -79,5 +85,66 @@ public final class PendingTdlibEngine implements TelegramEngine {
   l.onMessages(chat,Collections.singletonList(msg(messageId,text,true,"text")));}
  public void deleteMessage(String chat,String messageId){l.onNotice("Anteprima: messaggio eliminato localmente.");}
  public void pinMessage(String chat,String messageId){l.onNotice("Anteprima: messaggio fissato localmente.");}
+ public void requestStickerSets(){
+  if(l==null)return;
+  l.onStickerSets(Arrays.asList(
+   new String[]{"demo-set","Nexiquar Demo","nexiquar_demo","3","","i"},
+   new String[]{"demo-set-2","Animali Animati","animali_animati","2","",""}));}
+ public void requestStickerSet(String id){
+  if(l==null)return;
+  l.onStickers(id,Arrays.asList(
+   new String[]{"demo-sticker-1","😀","","","static",id,"512","512"},
+   new String[]{"demo-sticker-2","🎉","","","animated",id,"512","512"},
+   new String[]{"demo-sticker-3","🚀","","","video",id,"512","512"}));}
+ public void requestSavedStickers(){
+  if(l==null)return;
+  l.onStickers("saved",Collections.singletonList(
+   new String[]{"demo-sticker-1","😀","","","static","demo-set","512","512"}));}
+ public void requestRecentStickers(){
+  if(l==null)return;
+  l.onStickers("recent",Collections.singletonList(
+   new String[]{"demo-sticker-2","🎉","","","animated","demo-set","512","512"}));}
+ public void sendSticker(String chat,String stickerId){
+  String format=stickerId!=null&&stickerId.endsWith("2")?"animated"
+    :stickerId!=null&&stickerId.endsWith("3")?"video":"static";
+  String mime=format.equals("animated")?"application/x-tgsticker"
+    :format.equals("video")?"video/webm":"image/webp";
+  l.onMessages(chat,Collections.singletonList(new String[]{
+   "local"+System.currentTimeMillis(),"😀","1","14:22","sticker","","","",mime,
+   "0","0","","",format,"demo-set",stickerId==null?"":stickerId,"0"}));}
+ public void toggleFavoriteSticker(String stickerId,boolean fav){
+  l.onNotice(fav?"Anteprima: sticker salvato.":"Anteprima: sticker rimosso dai salvati.");}
+ public void installStickerSet(String id){
+  l.onNotice("Anteprima: pacchetto sticker installato.");requestStickerSets();}
+ public void requestTopics(String chat){
+  if(l==null)return;
+  l.onTopics(chat,Arrays.asList(
+   new String[]{"1","Generale","2","7322096","0"},
+   new String[]{"2","Annunci","0","16753920","0"},
+   new String[]{"3","Archivio","0","8421504","1"}));}
+ public void openTopic(String chat,String topicId){
+  l.onMessages(chat,Arrays.asList(
+   new String[]{"1","Sezione "+topicId+" (anteprima dichiarata)","0","14:21",
+     "text","","","","","0","0","","","","","",topicId},
+   new String[]{"2","Con TDLib qui arrivano i messaggi veri di questa sezione",
+     "0","14:22","text","","","","","0","0","","","","","",topicId}));}
+ public void searchPublicChats(String query){
+  if(l==null)return;
+  String q=query==null?"":query.toLowerCase(Locale.ITALIAN);
+  List<String[]> out=new ArrayList<>();
+  for(String[] c:demoChats)
+   if(q.isEmpty()||c[1].toLowerCase(Locale.ITALIAN).contains(q)
+      ||c[10].contains(q))out.add(c);
+  if(q.isEmpty()||"nexiquar".contains(q)||q.contains("nexi"))
+   out.add(chat("nexiquar-public","Nexiquar Ufficiale","Canale pubblico Nexiquar",
+     "","", "v","channel","canale","nexiquar","0"));
+  l.onPublicChats(out);}
+ public void openPublicChat(String chatId){
+  String title=chatId;
+  for(String[] c:demoChats)if(c[0].equals(chatId))title=c[1];
+  if(chatId.equals("nexiquar-public"))title="Nexiquar Ufficiale";
+  l.onNavigateChat(chatId,title);openChat(chatId);}
+ public void joinChat(String chatId){
+  l.onNotice("Anteprima: iscrizione simulata, nessun canale vero.");}
  public void logout(){l.onState(State.NEED_PHONE,"Anteprima chiusa.");}
 }
