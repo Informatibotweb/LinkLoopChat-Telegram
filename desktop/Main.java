@@ -16,7 +16,7 @@ public class Main implements TelegramEngine.Listener{
   PANE2=new Color(0x1C,0x2A,0x38),SELECTED=new Color(0x2B,0x52,0x78),
   BUBBLE_IN=new Color(0x18,0x25,0x33),BUBBLE_OUT=new Color(0x2B,0x52,0x78),
   SEARCH=new Color(0x24,0x2F,0x3D),TEXT=Color.WHITE,SUB=new Color(0x8A,0x9B,0xA8),
-  ACCENT=new Color(0x2A,0xAB,0xEE),VIOLET=new Color(0x87,0x74,0xE1),
+  ACCENT=new Color(0x33,0x90,0xEC),VIOLET=new Color(0x4A,0x6D,0x9C),
   HAIR=new Color(255,255,255,20),GREEN=new Color(0x0A,0xC2,0x5E);
  static Font F(float s,boolean b){return new Font("SansSerif",b?Font.BOLD:Font.PLAIN,Math.round(s));}
  JFrame f=new JFrame("LinkLoopChat");
@@ -36,12 +36,12 @@ public class Main implements TelegramEngine.Listener{
  static void drawBg(Graphics2D g,int w,int h){
   g.setPaint(new LinearGradientPaint(0,0,0,h,new float[]{0f,1f},
    new Color[]{new Color(0x10,0x1B,0x28),BG}));g.fillRect(0,0,w,h);
-  Object[][] blobs={{.12f,-.05f,.55f,new Color(0x1D,0x4E,0x89)},
-   {.95f,.02f,.5f,new Color(0x3A,0x2E,0x6E)},{.55f,1.08f,.6f,new Color(0x0F,0x3A,0x4A)}};
+  Object[][] blobs={{.12f,-.05f,.55f,new Color(0x16,0x32,0x4A)},
+   {.95f,.02f,.5f,new Color(0x23,0x2E,0x3B)},{.55f,1.08f,.6f,new Color(0x12,0x2A,0x36)}};
   for(Object[] b:blobs){float cx=(float)b[0]*w,cy=(float)b[1]*h,r=(float)b[2]*Math.max(w,h);
    Color c=(Color)b[3];
    g.setPaint(new RadialGradientPaint(cx,cy,r,new float[]{0f,1f},
-    new Color[]{new Color(c.getRed(),c.getGreen(),c.getBlue(),120),new Color(0,0,0,0)}));
+    new Color[]{new Color(c.getRed(),c.getGreen(),c.getBlue(),56),new Color(0,0,0,0)}));
    g.fillOval((int)(cx-r),(int)(cy-r),(int)(2*r),(int)(2*r));}
  }
  static void ensureBg(int w,int h){
@@ -55,7 +55,7 @@ public class Main implements TelegramEngine.Listener{
   sg.drawImage(bgImg,0,0,sw,sh,null);sg.dispose();
   for(int pass=0;pass<2;pass++){BufferedImage out=new BufferedImage(sw,sh,BufferedImage.TYPE_INT_ARGB);
    for(int y=0;y<sh;y++)for(int x=0;x<sw;x++){long a=0,r=0,gg=0,b=0;int n=0;
-    for(int k=-6;k<=6;k++){int xx=pass==0?Math.min(sw-1,Math.max(0,x+k)):x;
+    for(int k=-10;k<=10;k++){int xx=pass==0?Math.min(sw-1,Math.max(0,x+k)):x;
      int yy=pass==0?y:Math.min(sh-1,Math.max(0,y+k));int col=small.getRGB(xx,yy);
      a+=(col>>>24)&255;r+=(col>>16)&255;gg+=(col>>8)&255;b+=col&255;n++;}
     out.setRGB(x,y,((int)(a/n)<<24)|((int)(r/n)<<16)|((int)(gg/n)<<8)|(int)(b/n));}
@@ -67,14 +67,14 @@ public class Main implements TelegramEngine.Listener{
   Graphics2D g2=(Graphics2D)g.create();
   g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
   int w=c.getWidth(),h=c.getHeight();
-  g2.setColor(new Color(0,0,0,110));
+  g2.setColor(new Color(0,0,0,72));
   g2.fill(new RoundRectangle2D.Float(1,3,w-2,h-3,radius*2,radius*2));
   g2.clip(new RoundRectangle2D.Float(.5f,.5f,w-1,h-1,radius*2,radius*2));
   try{Component top=SwingUtilities.getRoot(c);ensureBg(top.getWidth(),top.getHeight());
    if(blurred!=null){Point loc=SwingUtilities.convertPoint(c,0,0,top);
     double sx=blurred.getWidth()/(double)Math.max(1,top.getWidth()),
            sy=blurred.getHeight()/(double)Math.max(1,top.getHeight());
-    float zoom=.04f;
+    float zoom=.015f;
     int x0=Math.max(0,(int)((loc.x+w*zoom)*sx)),y0=Math.max(0,(int)((loc.y+h*zoom)*sy));
     int x1=Math.min(blurred.getWidth(),(int)((loc.x+w*(1-zoom))*sx)),
         y1=Math.min(blurred.getHeight(),(int)((loc.y+h*(1-zoom))*sy));
@@ -82,23 +82,23 @@ public class Main implements TelegramEngine.Listener{
       RenderingHints.VALUE_INTERPOLATION_BILINEAR);
      g2.drawImage(blurred,0,0,w,h,x0,y0,x1,y1,null);}}
   }catch(Exception ignored){}
-  g2.setPaint(new GradientPaint(0,0,new Color(0x2A,0x3B,0x4D,tintAlpha),
-   0,h,new Color(0x16,0x22,0x30,tintAlpha+25)));g2.fillRect(0,0,w,h);
-  g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,52),0,(int)(h*.55),
+  g2.setPaint(new GradientPaint(0,0,new Color(0x23,0x2E,0x3B,tintAlpha),
+   0,h,new Color(0x14,0x1D,0x27,tintAlpha+18)));g2.fillRect(0,0,w,h);
+  g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,24),0,(int)(h*.38),
    new Color(255,255,255,0)));g2.fillRect(0,0,w,h);
   g2.dispose();
   Graphics2D g3=(Graphics2D)g.create();
   g3.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
   g3.setStroke(new BasicStroke(1f));
   g3.setPaint(new LinearGradientPaint(0,0,w,h,new float[]{0f,.5f,1f},
-   new Color[]{new Color(255,255,255,95),new Color(255,255,255,38),new Color(160,200,255,70)}));
+   new Color[]{new Color(255,255,255,58),new Color(255,255,255,22),new Color(190,205,220,34)}));
   g3.draw(new RoundRectangle2D.Float(.8f,.8f,w-1.6f,h-1.6f,radius*2,radius*2));
   g3.dispose();
  }
  static class GlassPanel extends JPanel{
   final int radius;GlassPanel(LayoutManager lm,int r){super(lm);radius=r;setOpaque(false);}
   GlassPanel(int r){this(null,r);}
-  protected void paintComponent(Graphics g){paintGlass(g,this,radius,150);super.paintComponent(g);}
+  protected void paintComponent(Graphics g){paintGlass(g,this,radius,172);super.paintComponent(g);}
  }
  // ---- Icone vettoriali disegnate (tratto 1.8, 24px) ----
  static void icon(Graphics2D g,String name,int cx,int cy,int s,Color col){
@@ -158,9 +158,9 @@ public class Main implements TelegramEngine.Listener{
    Graphics2D g2=(Graphics2D)g.create();
    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
    int w=getWidth(),h=getHeight();
-   if(solid){g2.setPaint(new GradientPaint(0,0,new Color(0x3E,0xB6,0xF5),w,h,
+   if(solid){g2.setPaint(new GradientPaint(0,0,new Color(0x33,0x90,0xEC),w,h,
      new Color(0x1E,0x7F,0xD6)));g2.fillOval(1,1,w-2,h-2);
-    g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,70),0,h/2,new Color(255,255,255,0)));
+    g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,28),0,h/2,new Color(255,255,255,0)));
     g2.fillOval(1,1,w-2,h-2);}
    else if(getModel().isRollover()||active){g2.setColor(new Color(255,255,255,active?26:16));
     g2.fillOval(1,1,w-2,h-2);}
@@ -263,7 +263,7 @@ public class Main implements TelegramEngine.Listener{
  // ---------- Login ----------
  JPanel loginScreen(){
   JPanel wrap=new JPanel(new GridBagLayout());wrap.setOpaque(false);
-  GlassPanel card=new GlassPanel(28);
+  GlassPanel card=new GlassPanel(20);
   card.setLayout(new BoxLayout(card,BoxLayout.Y_AXIS));
   card.setBorder(new EmptyBorder(34,36,28,36));
   card.setPreferredSize(new Dimension(420,648));
@@ -272,7 +272,7 @@ public class Main implements TelegramEngine.Listener{
     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
     g2.setPaint(new LinearGradientPaint(0,0,76,76,new float[]{0f,1f},
      new Color[]{ACCENT,VIOLET}));g2.fillOval(2,2,72,72);
-    g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,90),0,40,new Color(255,255,255,0)));
+    g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,36),0,40,new Color(255,255,255,0)));
     g2.fillOval(2,2,72,72);
     g2.setColor(Color.WHITE);g2.setStroke(new BasicStroke(5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
     g2.drawArc(18,18,40,40,40,250);g2.drawArc(18,18,40,40,220,250);
@@ -301,7 +301,7 @@ public class Main implements TelegramEngine.Listener{
   preview.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
   preview.addActionListener(e->engine.sendCode(""));
   card.add(preview);
-  JLabel note=lbl("<html><div style='text-align:center;width:300px'>"
+  JLabel note=lbl("<html><div style='text-align:center;width:260px'>"
    +"Client non ufficiale Nexiquar. Le credenziali dell'app sono integrate: "
    +"ti servono solo numero e codice.</div></html>",11.5f,SUB,false);
   note.setAlignmentX(.5f);note.setHorizontalAlignment(SwingConstants.CENTER);card.add(Box.createVerticalStrut(12));card.add(note);
@@ -325,9 +325,9 @@ public class Main implements TelegramEngine.Listener{
    Graphics2D g2=(Graphics2D)g.create();
    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
    g2.setPaint(new LinearGradientPaint(0,0,getWidth(),0,new float[]{0f,1f},
-    new Color[]{new Color(0x2A,0xAB,0xEE),new Color(0x1E,0x7F,0xD6)}));
+    new Color[]{new Color(0x33,0x90,0xEC),new Color(0x1E,0x7F,0xD6)}));
    g2.fill(new RoundRectangle2D.Float(0,0,getWidth(),getHeight(),28,28));
-   g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,64),0,getHeight()/2,
+   g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,26),0,getHeight()/2,
     new Color(255,255,255,0)));
    g2.fill(new RoundRectangle2D.Float(0,0,getWidth(),getHeight(),28,28));
    g2.dispose();super.paintComponent(g);}};
@@ -386,7 +386,7 @@ public class Main implements TelegramEngine.Listener{
   // Tab bar flottante in vetro
   JPanel lbWrap=new JPanel(new BorderLayout());lbWrap.setOpaque(false);
   lbWrap.setBorder(new EmptyBorder(6,12,12,12));
-  GlassPanel lb=new GlassPanel(new GridLayout(1,4),32);
+  GlassPanel lb=new GlassPanel(new GridLayout(1,4),24);
   lb.setBorder(new EmptyBorder(7,8,7,8));lb.setPreferredSize(new Dimension(330,64));
   String[][] tabs={{"chat","Chat"},{"person","Contatti"},{"gear","Impostazioni"},{"person","Profilo"}};
   for(int i=0;i<tabs.length;i++){final int idx=i;
@@ -401,7 +401,7 @@ public class Main implements TelegramEngine.Listener{
     protected void paintComponent(Graphics g){Graphics2D g2=(Graphics2D)g.create();
      g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
      int w=getWidth(),h=getHeight();boolean sel=idx==0;
-     if(sel||hov){g2.setColor(new Color(0x2A,0xAB,0xEE,sel?52:26));
+     if(sel||hov){g2.setColor(new Color(0x33,0x90,0xEC,sel?52:26));
       g2.fill(new RoundRectangle2D.Float(2,1,w-4,h-2,26,26));}
      icon(g2,tabs[idx][0],w/2,17,23,sel?ACCENT:new Color(0xC7,0xD3,0xDE));
      if(idx==0){g2.setColor(ACCENT);g2.fillOval(w/2+6,2,17,17);
@@ -461,7 +461,7 @@ public class Main implements TelegramEngine.Listener{
   // Composer flottante in vetro
   JPanel compWrap=new JPanel(new BorderLayout());compWrap.setOpaque(false);
   compWrap.setBorder(new EmptyBorder(4,16,14,16));
-  GlassPanel composer=new GlassPanel(new BorderLayout(4,0),28);
+  GlassPanel composer=new GlassPanel(new BorderLayout(4,0),24);
   composer.setBorder(new EmptyBorder(7,8,7,8));
   composer.setPreferredSize(new Dimension(600,56));
   JPanel cbtns=new JPanel(new FlowLayout(FlowLayout.LEFT,2,0));cbtns.setOpaque(false);
@@ -718,7 +718,7 @@ public class Main implements TelegramEngine.Listener{
   return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");}
  public void onState(TelegramEngine.State s,String m){
   SwingUtilities.invokeLater(()->{
-   status.setText("<html><div style='text-align:center;width:300px'>"
+   status.setText("<html><div style='text-align:center;width:260px'>"
     +escape(m)+"</div></html>");
    if(s==TelegramEngine.State.READY)cards.show(screens,"chat");});
  }
