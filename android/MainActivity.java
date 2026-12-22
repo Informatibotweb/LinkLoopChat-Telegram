@@ -4,20 +4,23 @@ import android.os.*;import android.text.*;import android.view.*;import android.w
 import java.util.*;
 
 /** LinkLoopChat Android — client Telegram non ufficiale Nexiquar.
- *  Grafica del Telegram ufficiale (tema darkblue del codice libero Android,
- *  GPLv2, DrKLO/Telegram) con la nuova interfaccia Liquid Glass dello
- *  screenshot: lista chat scura, ricerca a pillola, barra inferiore in vetro
- *  flottante Chat/Contatti/Impostazioni/Profilo, pulsante nuovo messaggio.
+ *  Layout del Telegram ufficiale dello screenshot (titolo + menu, ricerca
+ *  "Cerca chat" a pillola, Chat archiviate, righe chat con avatar/ora/badge,
+ *  pulsante + e barra inferiore flottante Chat/Contatti/Impostazioni/Profilo)
+ *  con la grafica Liquid Glass del Nexiquar Store: aurora scura dietro tutto,
+ *  ogni pannello campiona il backdrop, lo sfoca davvero (bitmap ridotta +
+ *  box blur), lo rifrange con zoom verso il centro, tinta vetro, riflesso
+ *  speculare, rim light ciano/bianco/viola, ombre morbide colorate.
  *  Accesso solo numero + codice: api_id/api_hash integrati nell'app da
  *  Nexiquar (AppCredentials), mai my.telegram.org per l'utente.
  *  Motore TDLib predisposto via TelegramEngine. */
 public class MainActivity extends Activity implements TelegramEngine.Listener{
  // Palette ufficiale Telegram darkblue (.attheme GPLv2)
- static final int BG=Color.rgb(0x17,0x21,0x2B),PANEL=Color.rgb(0x1D,0x27,0x33),
-   BAR=Color.rgb(0x24,0x2D,0x39),SEARCH=Color.rgb(0x24,0x2F,0x3D),
-   TEXT=Color.rgb(0xF5,0xF5,0xF5),SUB=Color.rgb(0x7D,0x8B,0x99),
+ static final int BG=Color.rgb(0x0B,0x12,0x26),PANEL=Color.rgb(0x1B,0x2A,0x4A),
+   BAR=Color.rgb(0x1E,0x2E,0x52),SEARCH=Color.rgb(0x22,0x33,0x59),
+   TEXT=Color.rgb(0xFF,0xFF,0xFF),SUB=Color.rgb(0xB9,0xC6,0xDE),
    BLUE=Color.rgb(0x2A,0xAB,0xEE),UNREAD=Color.rgb(0x64,0xB5,0xEF),
-   BUBBLE_IN=Color.rgb(0x23,0x2E,0x3B),BUBBLE_OUT=Color.rgb(0x3E,0x61,0x8A);
+   BUBBLE_IN=Color.rgb(0x24,0x36,0x5E),BUBBLE_OUT=Color.rgb(0x1E,0x6F,0xD6);
  TextView status,chatTitle,chatSub,pinnedView;
  EditText phone,code,password,msg,search;
  TelegramEngine engine=new PendingTdlibEngine();
@@ -27,6 +30,59 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
  String current="saved",screen="login",replyTo=null,pendingAttach="📄 Documento";
  boolean recording=false;
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
+ // ===== VERO LIQUID GLASS DEL NEXIQUAR STORE (variante aurora scura) =====
+ Bitmap blurredAurora;
+ static void drawAurora(Canvas c,int w,int h){
+   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+   p.setShader(new LinearGradient(0,0,w,h,
+     new int[]{Color.rgb(0x16,0x1B,0x3D),Color.rgb(0x0B,0x1E,0x3A),
+       Color.rgb(0x24,0x14,0x3D),Color.rgb(0x0A,0x24,0x2E)},
+     new float[]{0f,.38f,.72f,1f},Shader.TileMode.CLAMP));
+   c.drawRect(0,0,w,h,p);
+   Object[][] blobs={
+     {.05f,.02f,.62f,Color.rgb(0x5B,0x3D,0xFF)},{.98f,.06f,.55f,Color.rgb(0x00,0x9E,0xFF)},
+     {.92f,.46f,.58f,Color.rgb(0xC2,0x2E,0x8F)},{.02f,.60f,.55f,Color.rgb(0x00,0xA8,0x7A)},
+     {.45f,.98f,.65f,Color.rgb(0xB8,0x5A,0x1E)},{.55f,.28f,.42f,Color.rgb(0x2E,0x5C,0xFF)}};
+   for(Object[] b:blobs){
+     float cx=(float)b[0]*w,cy=(float)b[1]*h,r=(float)b[2]*Math.max(w,h);
+     int col=(int)b[3];
+     p.setShader(new RadialGradient(cx,cy,r,
+       new int[]{Color.argb(175,Color.red(col),Color.green(col),Color.blue(col)),
+                 Color.argb(110,Color.red(col),Color.green(col),Color.blue(col)),
+                 Color.TRANSPARENT},
+       new float[]{0f,.55f,1f},Shader.TileMode.CLAMP));
+     c.drawCircle(cx,cy,r,p);
+   }
+   p.setShader(null);
+ }
+ class AuroraView extends View{
+   AuroraView(){super(MainActivity.this);}
+   protected void onDraw(Canvas c){drawAurora(c,getWidth(),getHeight());}
+   protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);makeBlurredAurora(w,h);}
+ }
+ static Bitmap boxBlur(Bitmap src,int radius){
+   int w=src.getWidth(),h=src.getHeight();int[] px=new int[w*h];src.getPixels(px,0,w,0,0,w,h);
+   for(int pass=0;pass<2;pass++){
+     int[] out=new int[w*h];
+     for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+       long a=0,r=0,g=0,b=0;int n=0;
+       for(int k=-radius;k<=radius;k++){
+         int xx=pass==0?Math.min(w-1,Math.max(0,x+k)):x;
+         int yy=pass==0?y:Math.min(h-1,Math.max(0,y+k));
+         int col=px[yy*w+xx];a+=Color.alpha(col);r+=Color.red(col);g+=Color.green(col);b+=Color.blue(col);n++;
+       }
+       out[y*w+x]=Color.argb((int)(a/n),(int)(r/n),(int)(g/n),(int)(b/n));
+     }
+     px=out;
+   }
+   Bitmap o=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);o.setPixels(px,0,w,0,0,w,h);return o;
+ }
+ void makeBlurredAurora(int w,int h){
+   if(w<=0||h<=0)return;
+   int s=4;Bitmap small=Bitmap.createBitmap(Math.max(1,w/s),Math.max(1,h/s),Bitmap.Config.ARGB_8888);
+   Canvas c=new Canvas(small);c.scale(1f/s,1f/s);drawAurora(c,w,h);
+   blurredAurora=boxBlur(small,5);
+ }
  TextView tv(String s,float size,int color,boolean bold){
    TextView t=new TextView(this);t.setText(s);t.setTextSize(size);
    t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT_BOLD);return t;
@@ -34,7 +90,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
  /** Vetro scuro Liquid Glass: traslucido, speculare, rim light, ombra. */
  class GlassPanel extends LinearLayout{
    float radiusDp;int base;
-   final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+   final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
    GlassPanel(float radiusDp,int base){
      super(MainActivity.this);this.radiusDp=radiusDp;this.base=base;
      setWillNotDraw(false);setBackgroundColor(Color.TRANSPARENT);
@@ -42,7 +98,8 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
      setOutlineProvider(new ViewOutlineProvider(){
        public void getOutline(View v,Outline o){
          o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(radiusDp));}});
-     setElevation(dp(6));
+     setElevation(dp(7));
+     if(Build.VERSION.SDK_INT>=28){setOutlineAmbientShadowColor(Color.argb(90,90,60,200));setOutlineSpotShadowColor(Color.argb(110,40,90,220));}
    }
    protected void onDraw(Canvas c){
      int w=getWidth(),h=getHeight();if(w<=0||h<=0)return;
@@ -50,25 +107,36 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
      Path clip=new Path();
      clip.addRoundRect(new RectF(0,0,w,h),rad,rad,Path.Direction.CW);
      c.save();c.clipPath(clip);
-     int top=Color.argb(218,Color.red(base),Color.green(base),Color.blue(base));
-     int bot=Color.argb(232,Math.max(0,Color.red(base)-14),
+     // backdrop vero campionato, sfocato e rifratto (zoom verso il centro)
+     if(blurredAurora!=null&&rootView!=null){
+       int[] loc=new int[2],rloc=new int[2];
+       getLocationOnScreen(loc);rootView.getLocationOnScreen(rloc);
+       float x=(loc[0]-rloc[0])/4f,y=(loc[1]-rloc[1])/4f,sw=w/4f,sh=h/4f,zoom=.055f;
+       Rect src=new Rect(Math.max(0,(int)(x+sw*zoom)),Math.max(0,(int)(y+sh*zoom)),
+         Math.min(blurredAurora.getWidth(),(int)(x+sw*(1-zoom))),
+         Math.min(blurredAurora.getHeight(),(int)(y+sh*(1-zoom))));
+       paint.setShader(null);paint.setAlpha(255);paint.setStyle(Paint.Style.FILL);
+       c.drawBitmap(blurredAurora,src,new RectF(0,0,w,h),paint);
+     }
+     int top=Color.argb(165,Color.red(base),Color.green(base),Color.blue(base));
+     int bot=Color.argb(185,Math.max(0,Color.red(base)-14),
        Math.max(0,Color.green(base)-14),Math.max(0,Color.blue(base)-14));
      paint.setStyle(Paint.Style.FILL);
      paint.setShader(new LinearGradient(0,0,0,h,top,bot,Shader.TileMode.CLAMP));
      c.drawRect(0,0,w,h,paint);
      paint.setShader(new LinearGradient(0,0,0,h*.55f,
-       Color.argb(46,255,255,255),Color.TRANSPARENT,Shader.TileMode.CLAMP));
+       Color.argb(120,255,255,255),Color.TRANSPARENT,Shader.TileMode.CLAMP));
      c.drawRect(0,0,w,h,paint);
      paint.setShader(new LinearGradient(0,0,w,h,
-       new int[]{Color.argb(36,120,200,255),Color.TRANSPARENT,
-         Color.argb(28,150,140,255)},
+       new int[]{Color.argb(46,255,255,255),Color.TRANSPARENT,
+         Color.argb(30,180,220,255)},
        new float[]{0f,.5f,1f},Shader.TileMode.CLAMP));
      c.drawRect(0,0,w,h,paint);paint.setShader(null);c.restore();
      float rim=Math.max(1.1f,dp(1f));
      paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(rim);
      paint.setShader(new LinearGradient(0,0,w,h,
-       new int[]{Color.argb(160,170,220,255),Color.argb(80,255,255,255),
-         Color.argb(120,190,180,255)},
+       new int[]{Color.argb(235,190,240,255),Color.argb(200,255,255,255),
+         Color.argb(170,205,180,255)},
        new float[]{0f,.5f,1f},Shader.TileMode.CLAMP));
      c.drawRoundRect(new RectF(rim/2,rim/2,w-rim/2,h-rim/2),rad,rad,paint);
      paint.setShader(null);paint.setStyle(Paint.Style.FILL);
@@ -95,13 +163,23 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
      Path clip=new Path();
      clip.addRoundRect(new RectF(0,0,w,h),rad,rad,Path.Direction.CW);
      c.save();c.clipPath(clip);
-     int top=solid?Color.argb(244,0x37,0xA8,0xE8):Color.argb(208,0x2A,0x38,0x48);
-     int bot=solid?Color.argb(244,0x1B,0x7F,0xC4):Color.argb(224,0x1E,0x2A,0x38);
+     if(!solid&&blurredAurora!=null&&rootView!=null){
+       int[] loc=new int[2],rloc=new int[2];
+       getLocationOnScreen(loc);rootView.getLocationOnScreen(rloc);
+       float x=(loc[0]-rloc[0])/4f,y=(loc[1]-rloc[1])/4f,sw=w/4f,sh=h/4f;
+       paint.setShader(null);paint.setAlpha(255);paint.setStyle(Paint.Style.FILL);
+       c.drawBitmap(blurredAurora,new Rect(Math.max(0,(int)(x+sw*.06f)),Math.max(0,(int)(y+sh*.06f)),
+           Math.min(blurredAurora.getWidth(),(int)(x+sw*.94f)),
+           Math.min(blurredAurora.getHeight(),(int)(y+sh*.94f))),
+         new RectF(0,0,w,h),paint);
+     }
+     int top=solid?Color.argb(240,0x2E,0x9B,0xFF):Color.argb(120,0x2A,0x3E,0x66);
+     int bot=solid?Color.argb(240,0x00,0x5F,0xD6):Color.argb(150,0x1E,0x2E,0x52);
      paint.setStyle(Paint.Style.FILL);
      paint.setShader(new LinearGradient(0,0,0,h,top,bot,Shader.TileMode.CLAMP));
      c.drawRect(0,0,w,h,paint);
      paint.setShader(new LinearGradient(0,0,0,h*.6f,
-       Color.argb(solid?72:46,255,255,255),Color.TRANSPARENT,Shader.TileMode.CLAMP));
+       Color.argb(solid?90:120,255,255,255),Color.TRANSPARENT,Shader.TileMode.CLAMP));
      c.drawRect(0,0,w,h,paint);paint.setShader(null);c.restore();
      float rim=Math.max(1.1f,dp(1f));
      paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(rim);
@@ -159,6 +237,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    super.onCreate(b);
    getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
    rootView=new FrameLayout(this);rootView.setBackgroundColor(BG);
+   rootView.addView(new AuroraView(),new FrameLayout.LayoutParams(-1,-1));
    screenBox=new LinearLayout(this);screenBox.setOrientation(LinearLayout.VERTICAL);
    rootView.addView(screenBox,new FrameLayout.LayoutParams(-1,-1));
    setContentView(rootView);
@@ -168,7 +247,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    password=field("Password 2FA (se richiesta)",
      InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
    msg=field("Messaggio",InputType.TYPE_CLASS_TEXT);
-   search=field("🔍  Cerca chat",InputType.TYPE_CLASS_TEXT);
+   search=field("🔍   Cerca chat",InputType.TYPE_CLASS_TEXT);
    search.addTextChangedListener(new TextWatcher(){
      public void beforeTextChanged(CharSequence s,int a,int b,int c){}
      public void onTextChanged(CharSequence s,int a,int b,int c){renderChats();}
@@ -181,38 +260,41 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    ScrollView scroll=new ScrollView(this);
    LinearLayout col=new LinearLayout(this);
    col.setOrientation(LinearLayout.VERTICAL);
-   col.setPadding(dp(28),dp(48),dp(28),dp(28));col.setGravity(Gravity.CENTER_HORIZONTAL);
-   Avatar av=avatar("Link Loop",92);col.addView(av);
+   col.setPadding(dp(20),dp(36),dp(20),dp(28));col.setGravity(Gravity.CENTER_HORIZONTAL);
+   GlassPanel card=new GlassPanel(32,PANEL);card.setOrientation(LinearLayout.VERTICAL);
+   card.setPadding(dp(26),dp(28),dp(26),dp(24));card.setGravity(Gravity.CENTER_HORIZONTAL);
+   col.addView(card,new LinearLayout.LayoutParams(-1,-2));
+   Avatar av=avatar("Link Loop",92);card.addView(av);
    TextView title=tv("LinkLoopChat",28,TEXT,true);
-   title.setGravity(Gravity.CENTER);col.addView(title,lp(16));
+   title.setGravity(Gravity.CENTER);card.addView(title,lp(16));
    TextView sub=tv("Accedi con il tuo numero Telegram",15,SUB,false);
-   sub.setGravity(Gravity.CENTER);col.addView(sub,lp(4));
+   sub.setGravity(Gravity.CENTER);card.addView(sub,lp(4));
    status=tv("",13.5f,SUB,false);status.setGravity(Gravity.CENTER);
-   col.addView(status,lp(16));
-   col.addView(fieldBox(phone),lp(10));
+   card.addView(status,lp(16));
+   card.addView(fieldBox(phone),lp(10));
    GlassButton send=new GlassButton("Invia codice",true);
    send.setOnClickListener(v->engine.sendPhone(phone.getText().toString()));
-   col.addView(send,lp(12));
-   col.addView(fieldBox(code),lp(18));
-   col.addView(fieldBox(password),lp(10));
+   card.addView(send,lp(12));
+   card.addView(fieldBox(code),lp(18));
+   card.addView(fieldBox(password),lp(10));
    GlassButton login=new GlassButton("Accedi",true);
    login.setOnClickListener(v->{
      if(password.getText().length()>0)
        engine.sendPassword(password.getText().toString());
      else engine.sendCode(code.getText().toString());
    });
-   col.addView(login,lp(12));
+   card.addView(login,lp(12));
    GlassButton preview=new GlassButton("Guarda l'anteprima",false);
    preview.setOnClickListener(v->engine.sendCode(""));
-   col.addView(preview,lp(10));
+   card.addView(preview,lp(10));
    TextView note=tv("Client non ufficiale Nexiquar. Le credenziali dell'app "
      +"sono integrate: ti servono solo numero e codice.",12,SUB,false);
-   note.setGravity(Gravity.CENTER);col.addView(note,lp(18));
+   note.setGravity(Gravity.CENTER);card.addView(note,lp(18));
    scroll.addView(col);screenBox.addView(scroll,new LinearLayout.LayoutParams(-1,-1));
  }
  /** Barra inferiore Liquid Glass flottante, come il nuovo Telegram. */
  View bottomBar(String active){
-   GlassPanel bar=new GlassPanel(32,BAR);
+   GlassPanel bar=new GlassPanel(36,BAR);
    bar.setOrientation(LinearLayout.HORIZONTAL);
    bar.setPadding(dp(8),dp(6),dp(8),dp(6));
    String[][] tabs={{"💬","Chat"},{"👤","Contatti"},
@@ -222,8 +304,8 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
      item.setOrientation(LinearLayout.VERTICAL);item.setGravity(Gravity.CENTER);
      item.setPadding(dp(4),dp(4),dp(4),dp(4));
      boolean sel=t[1].equals(active);
-     TextView icon=tv(t[0],20,sel?BLUE:SUB,false);icon.setGravity(Gravity.CENTER);
-     TextView label=tv(t[1],11.5f,sel?BLUE:SUB,sel);label.setGravity(Gravity.CENTER);
+     TextView icon=tv(t[0].equals("Chat")?"💬 6":t[0],21,sel?BLUE:SUB,false);icon.setGravity(Gravity.CENTER);
+     TextView label=tv(t[1],12.5f,sel?BLUE:SUB,true);label.setGravity(Gravity.CENTER);
      item.addView(icon);item.addView(label);
      item.setOnClickListener(v->{
        if(t[1].equals("Chat"))showChatList();
@@ -241,7 +323,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    LinearLayout head=new LinearLayout(this);
    head.setOrientation(LinearLayout.HORIZONTAL);head.setGravity(Gravity.CENTER_VERTICAL);
    head.setPadding(dp(18),dp(14),dp(10),dp(6));
-   TextView title=tv("LinkLoopChat",24,TEXT,true);
+   TextView title=tv("LinkLoopChat",27,TEXT,true);
    head.addView(title,new LinearLayout.LayoutParams(0,-2,1f));
    TextView dots=tv("⋮",26,TEXT,true);dots.setPadding(dp(12),0,dp(12),0);
    dots.setOnClickListener(v->settingsDialog());
@@ -255,10 +337,10 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    chatRows=new LinearLayout(this);chatRows.setOrientation(LinearLayout.VERTICAL);
    chatRows.setPadding(0,0,0,dp(84));
    scroll.addView(chatRows);body.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
-   GlassButton fab=new GlassButton("✏️",true);
-   fab.setTextSize(20);
+   GlassButton fab=new GlassButton("＋",true);
+   fab.setTextSize(28);fab.setPadding(0,0,0,dp(2));
    FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(dp(58),dp(58));
-   fp.gravity=Gravity.BOTTOM|Gravity.END;fp.setMargins(0,0,dp(16),dp(16));
+   fp.gravity=Gravity.BOTTOM|Gravity.END;fp.setMargins(0,0,dp(16),dp(92));
    fab.setLayoutParams(fp);
    fab.setOnClickListener(v->toast("Nuovo messaggio (anteprima)"));
    body.addView(fab);
@@ -271,22 +353,22 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    String q=search.getText().toString().trim().toLowerCase();
    for(String[] c:chatData){
      if(!q.isEmpty()&&!(c[1]+" "+c[2]).toLowerCase().contains(q))continue;
-     LinearLayout row=new LinearLayout(this);
+     GlassPanel row=new GlassPanel(26,PANEL);
      row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
-     row.setPadding(dp(14),dp(9),dp(14),dp(9));
-     row.addView(avatar(c[1],56));
+     row.setPadding(dp(14),dp(11),dp(14),dp(11));
+     row.addView(avatar(c[0].equals("archived")?"Chat archiviate":c[1],58));
      LinearLayout t=new LinearLayout(this);
      t.setOrientation(LinearLayout.VERTICAL);t.setPadding(dp(12),0,0,0);
      LinearLayout top=new LinearLayout(this);
      top.setOrientation(LinearLayout.HORIZONTAL);
-     TextView name=tv(c[1],16.5f,TEXT,true);name.setSingleLine(true);
+     TextView name=tv(c[1],17f,TEXT,true);name.setSingleLine(true);
      name.setEllipsize(TextUtils.TruncateAt.END);
      top.addView(name,new LinearLayout.LayoutParams(0,-2,1f));
      if(c.length>3&&!c[3].isEmpty())top.addView(tv(c[3],12,SUB,false));
      t.addView(top);
      LinearLayout bot=new LinearLayout(this);
      bot.setOrientation(LinearLayout.HORIZONTAL);bot.setGravity(Gravity.CENTER_VERTICAL);
-     TextView prev=tv(c[2],14,SUB,false);prev.setSingleLine(true);
+     TextView prev=tv(c[2],14.5f,SUB,false);prev.setSingleLine(true);
      prev.setEllipsize(TextUtils.TruncateAt.END);
      bot.addView(prev,new LinearLayout.LayoutParams(0,-2,1f));
      if(c.length>4&&!c[4].isEmpty()){
@@ -303,15 +385,18 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
      row.setOnClickListener(v->{
        current=c[0];showConversation(c[1],c[2]);engine.openChat(c[0]);
      });
-     chatRows.addView(row);
+     LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);
+     rp.setMargins(dp(12),dp(5),dp(12),dp(5));chatRows.addView(row,rp);
    }
  }
  void showConversation(String title,String sub){
    screen="chat";screenBox.removeAllViews();
-   GlassPanel header=new GlassPanel(0,BAR);
+   GlassPanel header=new GlassPanel(28,BAR);
    header.setOrientation(LinearLayout.HORIZONTAL);
    header.setGravity(Gravity.CENTER_VERTICAL);
    header.setPadding(dp(6),dp(8),dp(8),dp(8));
+   LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);
+   hp.setMargins(dp(10),dp(10),dp(10),dp(4));header.setLayoutParams(hp);
    TextView back=tv("←",24,TEXT,false);back.setPadding(dp(10),0,dp(10),0);
    back.setOnClickListener(v->showChatList());header.addView(back);
    header.addView(avatar(title,44));
@@ -326,7 +411,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    screenBox.addView(header);
    pinnedView=tv("📌 Nessun messaggio fissato",12.5f,SUB,false);
    pinnedView.setPadding(dp(16),dp(6),dp(16),dp(6));
-   pinnedView.setBackgroundColor(PANEL);screenBox.addView(pinnedView);
+   pinnedView.setBackgroundColor(Color.TRANSPARENT);screenBox.addView(pinnedView);
    bubbleScroll=new ScrollView(this);
    bubbleBox=new LinearLayout(this);bubbleBox.setOrientation(LinearLayout.VERTICAL);
    bubbleBox.setPadding(dp(10),dp(8),dp(10),dp(8));
@@ -457,18 +542,21 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
        "📞 Chiamate recenti"};
    else if(title.equals("Impostazioni"))
      rows=new String[]{"🔔 Notifiche e suoni","🔒 Privacy e sicurezza",
-       "🎨 Aspetto: Telegram ufficiale + Liquid Glass","🌐 Lingua: Italiano",
+       "🎨 Aspetto: Liquid Glass Nexiquar Store","🌐 Lingua: Italiano",
        "💾 Archiviazione e dati","👤 Account e accesso"};
    else
      rows=new String[]{"🙂 Il tuo profilo Telegram","📷 Foto profilo",
        "✏️ Username e bio","☁️ Nexiquar Drive collegato"};
    for(String r:rows){
+     GlassPanel card=new GlassPanel(24,PANEL);card.setOrientation(LinearLayout.VERTICAL);
      TextView row=tv(r,16,TEXT,false);
      row.setPadding(dp(18),dp(16),dp(18),dp(16));
-     row.setOnClickListener(v->{
+     card.addView(row);
+     card.setOnClickListener(v->{
        if(r.contains("Account"))showLogin();else toast(r+" (anteprima)");
      });
-     col.addView(row);
+     LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);
+     rp.setMargins(dp(14),dp(5),dp(14),dp(5));col.addView(card,rp);
    }
    scroll.addView(col);
    screenBox.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
