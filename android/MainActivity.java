@@ -20,7 +20,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   ICON=Color.rgb(0x1C,0x1C,0x1E);
  TextView status,chatTitle,chatSub,pinnedView;
  EditText phone,code,password,msg,search;
- TelegramEngine engine=new PendingTdlibEngine();
+ TelegramEngine engine=AppCredentials.embedded()?new TdlibEngine():new PendingTdlibEngine();
  FrameLayout rootView;LinearLayout screenBox,chatRows,bubbleBox;
  ScrollView bubbleScroll;Avatar headerAvatar;
  List<String[]> chatData=new ArrayList<>();
@@ -357,6 +357,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    public void beforeTextChanged(CharSequence s,int a,int b,int c){}
    public void onTextChanged(CharSequence s,int a,int b,int c){renderChats();}
    public void afterTextChanged(Editable s){}});
+  TdlibEngine.dataDir=new java.io.File(getFilesDir(),"tdlib").getPath();
   showLogin();
   engine.start(AppCredentials.API_ID,AppCredentials.API_HASH,this);
  }
@@ -385,7 +386,8 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   preview.setTextSize(14);preview.setTextColor(ACCENT);
   preview.setTypeface(Typeface.DEFAULT_BOLD);preview.setAllCaps(false);
   preview.setBackground(null);preview.setStateListAnimator(null);
-  preview.setOnClickListener(v->engine.sendCode(""));
+  preview.setOnClickListener(v->{engine=new PendingTdlibEngine();engine.start(0,"",this);engine.sendCode("");});
+  if(AppCredentials.embedded())preview.setVisibility(View.GONE);
   card.addView(preview,lpM(-1,dp(44),0,2,0,0));
   TextView note=tv("Client non ufficiale Nexiquar. Le credenziali dell'app sono "
    +"integrate: ti servono solo numero e codice.",11.5f,SUB,false);
@@ -782,7 +784,8 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
  public void onMessages(String chat,List<String> m){
   runOnUiThread(()->{
    if(!chat.equals(current)||bubbleBox==null)return;
-   if(m.size()==1&&bubbleBox.getChildCount()>0)return;
+   if(m.size()==1&&bubbleBox.getChildCount()>1){
+    String x=m.get(0);addBubble(x,x.startsWith("Tu: "));return;}
    bubbleBox.removeAllViews();addDatePill();
    for(String x:m)addBubble(x,x.startsWith("Tu: "));});
  }
