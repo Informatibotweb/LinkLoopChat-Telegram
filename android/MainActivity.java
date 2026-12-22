@@ -24,6 +24,29 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
  String current="saved",screen="login",replyTo=null,pendingAttach="📄 Documento";
  boolean recording=false;
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
+ // Logo LinkLoopChat fatto con Liquid Composer (drawable/logo)
+ Bitmap logoBmp;
+ Bitmap logo(){if(logoBmp!=null)return logoBmp;
+  int id=getResources().getIdentifier("logo","drawable",getPackageName());
+  if(id!=0)logoBmp=BitmapFactory.decodeResource(getResources(),id);
+  return logoBmp;}
+ View logoView(final int sizeDp){
+  View v=new View(this){protected void onDraw(Canvas c){
+   int w=getWidth(),h=getHeight();Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+   p.setFilterBitmap(true);float r=w*.22f;
+   p.setColor(Color.argb(64,0,0,0));
+   c.drawRoundRect(new RectF(1,dp(2),w-1,h-1),r,r,p);
+   Bitmap im=logo();
+   if(im!=null){Path clip=new Path();
+    clip.addRoundRect(new RectF(0,0,w,h),r,r,Path.Direction.CW);
+    c.save();c.clipPath(clip);
+    c.drawBitmap(im,new Rect(0,0,im.getWidth(),im.getHeight()),
+     new Rect(0,0,w,h),p);c.restore();}
+   else{p.setShader(new LinearGradient(0,0,w,h,new int[]{ACCENT,VIOLET},
+     null,Shader.TileMode.CLAMP));
+    c.drawRoundRect(new RectF(0,0,w,h),r,r,p);p.setShader(null);}}};
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(sizeDp),dp(sizeDp));
+  lp.gravity=Gravity.CENTER_HORIZONTAL;v.setLayoutParams(lp);return v;}
  // ---- Sfondo sobrio + vetro vero (backdrop sfocato campionato) ----
  Bitmap blurredBg;
  static void drawBg(Canvas c,int w,int h){
@@ -32,11 +55,12 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    new int[]{Color.rgb(0x10,0x1B,0x28),BG},null,Shader.TileMode.CLAMP));
   c.drawRect(0,0,w,h,p);
   Object[][] blobs={{.12f,-.05f,.55f,Color.rgb(0x16,0x32,0x4A)},
-   {.95f,.02f,.5f,Color.rgb(0x23,0x2E,0x3B)},{.55f,1.08f,.6f,Color.rgb(0x12,0x2A,0x36)}};
+   {.95f,.02f,.5f,Color.rgb(0x23,0x2E,0x3B)},{.55f,1.08f,.6f,Color.rgb(0x12,0x2A,0x36)},
+   {.5f,.98f,.5f,Color.rgb(0x1D,0x3A,0x52)},{.08f,.92f,.42f,Color.rgb(0x1A,0x30,0x44)}};
   for(Object[] b:blobs){float cx=(float)b[0]*w,cy=(float)b[1]*h,r=(float)b[2]*Math.max(w,h);
    int col=(int)b[3];
    p.setShader(new RadialGradient(cx,cy,r,
-    new int[]{Color.argb(56,Color.red(col),Color.green(col),Color.blue(col)),
+    new int[]{Color.argb(84,Color.red(col),Color.green(col),Color.blue(col)),
               Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
    c.drawCircle(cx,cy,r,p);}
   p.setShader(null);
@@ -71,32 +95,69 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   int w=v.getWidth(),h=v.getHeight();float r=dp(radiusDp);
   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
   Path path=new Path();path.addRoundRect(new RectF(.5f,.5f,w-.5f,h-.5f),r,r,Path.Direction.CW);
-  p.setColor(Color.argb(72,0,0,0));
-  c.save();c.translate(0,dp(2));c.drawPath(path,p);c.restore();
+  // ombra morbida a due strati
+  for(int i=0;i<2;i++){p.setColor(Color.argb(i==0?38:56,0,0,0));
+   c.save();c.translate(0,dp(2+i*2));c.drawPath(path,p);c.restore();}
   c.save();c.clipPath(path);
+  int avgR=0x1B,avgG=0x28,avgB=0x36;
   if(blurredBg!=null&&rootView!=null){
    int[] loc=new int[2];v.getLocationInWindow(loc);
    int[] rloc=new int[2];rootView.getLocationInWindow(rloc);
    float sx=blurredBg.getWidth()/(float)Math.max(1,rootView.getWidth());
    float sy=blurredBg.getHeight()/(float)Math.max(1,rootView.getHeight());
-   float zoom=.015f;
-   int x0=Math.max(0,(int)(((loc[0]-rloc[0])+w*zoom)*sx));
-   int y0=Math.max(0,(int)(((loc[1]-rloc[1])+h*zoom)*sy));
-   int x1=Math.min(blurredBg.getWidth(),(int)(((loc[0]-rloc[0])+w*(1-zoom))*sx));
-   int y1=Math.min(blurredBg.getHeight(),(int)(((loc[1]-rloc[1])+h*(1-zoom))*sy));
-   if(x1>x0&&y1>y0){p.setFilterBitmap(true);
-    c.drawBitmap(blurredBg,new Rect(x0,y0,x1,y1),new Rect(0,0,w,h),p);}}
+   p.setFilterBitmap(true);
+   // rifrazione a lente: bande inset con zoom crescente verso i bordi
+   float[] zooms={.012f,.03f,.055f,.09f};
+   int[] insets={0,dp(3),dp(7),dp(12)};
+   for(int i=0;i<zooms.length;i++){
+    float zoom=zooms[i];int ins=Math.min(insets[i],Math.min(w,h)/4);
+    int dw=w-2*ins,dh=h-2*ins;if(dw<=0||dh<=0)continue;
+    int x0=Math.max(0,(int)(((loc[0]-rloc[0])+ins+dw*zoom)*sx));
+    int y0=Math.max(0,(int)(((loc[1]-rloc[1])+ins+dh*zoom)*sy));
+    int x1=Math.min(blurredBg.getWidth(),(int)(((loc[0]-rloc[0])+ins+dw*(1-zoom))*sx));
+    int y1=Math.min(blurredBg.getHeight(),(int)(((loc[1]-rloc[1])+ins+dh*(1-zoom))*sy));
+    if(x1>x0&&y1>y0)c.drawBitmap(blurredBg,new Rect(x0,y0,x1,y1),
+     new Rect(ins,ins,ins+dw,ins+dh),p);}
+   // tinta adattiva: colore medio sotto il vetro
+   long sr=0,sg=0,sb=0;int n=0;
+   for(int yy=0;yy<4;yy++)for(int xx=0;xx<6;xx++){
+    int bx=Math.min(blurredBg.getWidth()-1,Math.max(0,
+     (int)(((loc[0]-rloc[0])+w*(xx+.5f)/6)*sx)));
+    int by=Math.min(blurredBg.getHeight()-1,Math.max(0,
+     (int)(((loc[1]-rloc[1])+h*(yy+.5f)/4)*sy)));
+    int col=blurredBg.getPixel(bx,by);
+    sr+=Color.red(col);sg+=Color.green(col);sb+=Color.blue(col);n++;}
+   if(n>0){avgR=(int)(sr/n);avgG=(int)(sg/n);avgB=(int)(sb/n);}}
+  int lum=(avgR*3+avgG*6+avgB)/10;
+  int alpha=Math.max(150,Math.min(196,158+(lum>44?-14:10)));
   p.setShader(new LinearGradient(0,0,0,h,
-   new int[]{Color.argb(172,0x23,0x2E,0x3B),Color.argb(190,0x14,0x1D,0x27)},
+   new int[]{Color.argb(alpha,(0x23*3+avgR)/4,(0x2E*3+avgG)/4,(0x3B*3+avgB)/4),
+             Color.argb(Math.min(255,alpha+16),(0x14*3+avgR)/4,(0x1D*3+avgG)/4,(0x27*3+avgB)/4)},
    null,Shader.TileMode.CLAMP));
   c.drawRect(0,0,w,h,p);
-  p.setShader(new LinearGradient(0,0,0,h*.38f,
-   new int[]{Color.argb(24,255,255,255),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
+  // speculare diagonale + luce superiore
+  p.setShader(new LinearGradient(0,0,w*.75f,h*.9f,
+   new int[]{Color.argb(30,255,255,255),Color.argb(7,255,255,255),Color.TRANSPARENT},
+   new float[]{0f,.45f,1f},Shader.TileMode.CLAMP));
+  c.drawRect(0,0,w,h,p);
+  p.setShader(new LinearGradient(0,0,0,h*.34f,
+   new int[]{Color.argb(26,255,255,255),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
+  c.drawRect(0,0,w,h,p);
+  // spessore: ombra interna in basso
+  p.setShader(new LinearGradient(0,h*.72f,0,h,
+   new int[]{Color.TRANSPARENT,Color.argb(34,0,0,0)},null,Shader.TileMode.CLAMP));
   c.drawRect(0,0,w,h,p);p.setShader(null);c.restore();
   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(.8f));
+  // dispersione appena visibile ai bordi
+  p.setColor(Color.argb(26,140,210,255));
+  Path p1=new Path();p1.addRoundRect(new RectF(.4f,.4f,w-1.2f,h-1.2f),r,r,Path.Direction.CW);
+  c.drawPath(p1,p);
+  p.setColor(Color.argb(18,255,196,170));
+  Path p2=new Path();p2.addRoundRect(new RectF(1.2f,1.2f,w-.4f,h-.4f),r,r,Path.Direction.CW);
+  c.drawPath(p2,p);
   p.setShader(new LinearGradient(0,0,w,h,
-   new int[]{Color.argb(58,255,255,255),Color.argb(22,255,255,255),
-             Color.argb(34,190,205,220)},null,Shader.TileMode.CLAMP));
+   new int[]{Color.argb(72,255,255,255),Color.argb(26,255,255,255),
+             Color.argb(42,190,205,220)},null,Shader.TileMode.CLAMP));
   c.drawPath(path,p);p.setShader(null);p.setStyle(Paint.Style.FILL);
  }
  class GlassPanel extends LinearLayout{
@@ -283,25 +344,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   wrap.setGravity(Gravity.CENTER);wrap.setPadding(dp(20),dp(28),dp(20),dp(28));
   GlassPanel card=new GlassPanel(20);card.setOrientation(LinearLayout.VERTICAL);
   card.setPadding(dp(28),dp(30),dp(28),dp(24));
-  View logo=new View(this){protected void onDraw(Canvas c){
-   int s=getWidth();Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-   p.setShader(new LinearGradient(0,0,s,s,new int[]{ACCENT,VIOLET},
-    null,Shader.TileMode.CLAMP));
-   c.drawCircle(s/2f,s/2f,s/2f-dp(2),p);
-   p.setShader(new LinearGradient(0,0,0,s/2f,
-    new int[]{Color.argb(36,255,255,255),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
-   c.drawCircle(s/2f,s/2f,s/2f-dp(2),p);p.setShader(null);
-   p.setColor(Color.WHITE);p.setStyle(Paint.Style.STROKE);
-   p.setStrokeWidth(dp(4.5f));p.setStrokeCap(Paint.Cap.ROUND);
-   RectF r=new RectF(s*.24f,s*.24f,s*.76f,s*.76f);
-   c.drawArc(r,-50,250,false,p);c.drawArc(r,130,250,false,p);
-   p.setStyle(Paint.Style.FILL);Path a=new Path();
-   a.moveTo(s*.74f,s*.2f);a.lineTo(s*.77f,s*.4f);a.lineTo(s*.59f,s*.33f);a.close();
-   c.drawPath(a,p);Path bb=new Path();
-   bb.moveTo(s*.26f,s*.8f);bb.lineTo(s*.23f,s*.6f);bb.lineTo(s*.41f,s*.67f);bb.close();
-   c.drawPath(bb,p);}};
-  LinearLayout.LayoutParams llp=lp(dp(76),dp(76));llp.gravity=Gravity.CENTER_HORIZONTAL;
-  card.addView(logo,llp);
+  card.addView(logoView(84));
   TextView title=tv("LinkLoopChat",27,TEXT,true);title.setGravity(Gravity.CENTER);
   card.addView(title,lpM(-1,-2,0,14,0,0));
   TextView sub=tv("Accedi con il tuo numero Telegram",14.5f,SUB,false);
@@ -344,6 +387,9 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   head.setPadding(dp(16),dp(14),dp(16),dp(10));
   LinearLayout titleRow=new LinearLayout(this);
   titleRow.setOrientation(LinearLayout.HORIZONTAL);titleRow.setGravity(Gravity.CENTER_VERTICAL);
+  View tlogo=logoView(30);
+  LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(dp(30),dp(30));
+  tlp.setMargins(0,0,dp(8),0);titleRow.addView(tlogo,tlp);
   titleRow.addView(tv("LinkLoopChat",22,TEXT,true),
    new LinearLayout.LayoutParams(0,-2,1));
   IconBtn dots=new IconBtn("dots");dots.setOnClickListener(v->settingsDialog());
