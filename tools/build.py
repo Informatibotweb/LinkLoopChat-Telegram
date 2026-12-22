@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import os,pathlib,shutil,subprocess,zipfile,tarfile,hashlib
 from PIL import Image,ImageFilter
-ROOT=pathlib.Path(__file__).resolve().parent.parent;WS=ROOT.parent;OUT=WS/'your_files'/'linkloopchat-telegram';BUILD=ROOT/'build';VERSION='0.6.0'
+ROOT=pathlib.Path(__file__).resolve().parent.parent;WS=ROOT.parent;OUT=WS/'your_files'/'linkloopchat-telegram';BUILD=ROOT/'build';VERSION='0.7.0'
 JDK=pathlib.Path.home()/'tools'/'jdk17'/'bin';SDK=pathlib.Path.home()/'tools'/'android-sdk';BT=SDK/'build-tools'/'35.0.0';AJ=SDK/'platforms'/'android-35'/'android.jar'
 def run(c):print('+',' '.join(map(str,c)));subprocess.run([str(x) for x in c],check=True,env={**os.environ,'JAVA_HOME':str(JDK.parent),'PATH':str(JDK)+os.pathsep+os.environ.get('PATH','')})
 def jre(n):b=WS/'nexiquar-drive-app'/'build'/'jre'/n;return [p for p in b.iterdir() if p.is_dir()][0]
@@ -53,7 +53,7 @@ manifest=out/'AndroidManifest.xml';manifest.write_text('''<?xml version="1.0" en
 <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
 </application></manifest>''')
 run([BT/'aapt2','compile','--dir',res,'-o',out/'res.zip']);unsigned=out/'unsigned.apk'
-run([BT/'aapt2','link','-o',unsigned,'-I',AJ,'--manifest',manifest,'--min-sdk-version','26','--target-sdk-version','35','--version-code','6','--version-name',VERSION,out/'res.zip'])
+run([BT/'aapt2','link','-o',unsigned,'-I',AJ,'--manifest',manifest,'--min-sdk-version','26','--target-sdk-version','35','--version-code','7','--version-name',VERSION,out/'res.zip'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(out/'classes.dex','classes.dex')
 aligned=out/'aligned.apk';run([BT/'zipalign','-f','4',unsigned,aligned]);apk=OUT/f'LinkLoopChat-{VERSION}-Android.apk';ks=WS/'nexiquar-drive-app'/'build'/'nexiquar-drive.keystore'
 run([BT/'apksigner','sign','--ks',ks,'--ks-pass','pass:nexiquar-drive','--key-pass','pass:nexiquar-drive','--out',apk,aligned]);run([BT/'apksigner','verify','--print-certs',apk])
