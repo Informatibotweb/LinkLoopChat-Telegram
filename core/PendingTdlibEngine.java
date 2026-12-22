@@ -18,19 +18,22 @@ public final class PendingTdlibEngine implements TelegramEngine {
   l.onState(State.READY,"Password ricevuta localmente.");demo();}
  private void demo(){
   List<String[]> c=new ArrayList<>();
-  c.add(new String[]{"archived","Chat archiviate","LinkLoopChat News: nuova interfaccia","14:28","3"});
-  c.add(new String[]{"saved","Messaggi salvati","Allega da Nexiquar Drive, foto, video…","14:22",""});
-  c.add(new String[]{"nexiquar","Nexiquar","Client Telegram non ufficiale Nexiquar","14:14","6"});
-  c.add(new String[]{"news","LinkLoopChat News","Liquid Glass Nexiquar Store, layout Telegram","13:46",""});
-  c.add(new String[]{"support","LinkLoopChat Supporto","Come funziona l'accesso con numero e codice","13:36",""});
+  // id, nome, anteprima, ora, non letti, flag: m=muto p=fissato o=online v=verificato t=spunte
+  c.add(new String[]{"archived","Chat archiviate","LinkLoopChat News: nuova interfaccia","14:28","3",""});
+  c.add(new String[]{"saved","Messaggi salvati","Tu: allega da Nexiquar Drive, foto, video…","14:22","","pt"});
+  c.add(new String[]{"nexiquar","Nexiquar","Client Telegram non ufficiale Nexiquar","14:14","6","vo"});
+  c.add(new String[]{"team","Team Nexiquar","Sara: la nuova grafica è pronta","13:58","2","o"});
+  c.add(new String[]{"news","LinkLoopChat News","Liquid Glass sobrio, layout Telegram","13:46","128","mv"});
+  c.add(new String[]{"support","LinkLoopChat Supporto","Come funziona l'accesso con numero e codice","13:36","",""});
+  c.add(new String[]{"foto","Foto e video","Tu: ecco le foto del drone","12:04","","t"});
   l.onChats(c);savedMessages();
  }
  private void savedMessages(){
   l.onMessages("saved",Arrays.asList(
    "Benvenuto in LinkLoopChat",
-   "Allega da Nexiquar Drive, foto, video, documenti e audio",
-   "Vocali · posizione · sondaggi · sticker e GIF",
-   "Tasto destro su un messaggio: reazioni, rispondi, modifica, fissa",
+   "Tu: Allega da Nexiquar Drive, foto, video, documenti e audio",
+   "Vocali, posizione, sondaggi, sticker e GIF dal pulsante allega",
+   "Tu: Tasto destro su un messaggio: reazioni, rispondi, modifica, fissa",
    "Accedi solo con numero e codice: le credenziali app le integra Nexiquar"));
  }
  public void openChat(String id){
