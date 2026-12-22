@@ -2,7 +2,7 @@
 
 Client Telegram **non ufficiale** Nexiquar per Android, Linux e Windows.
 
-Versione provvisoria 0.9.0: vero Liquid Glass Apple chiaro (vetro trasparente con rifrazione sopra aurora chiara, come Telegram iOS nuovo nelle foto di Mattia) e icone grandi visibili — corretto il bug Android che rendeva le icone quasi invisibili (scala tratto). Tab bar a capsula h76 icone 30, composer h62, bottoni vetro 44. Base 0.8.1: fix crash Android.
+Versione provvisoria 0.9.1: fix icone/bolla dallo screenshot Redmi di Mattia — glifi 21dp (invio 20) in cerchi vetro da 38dp dentro bottoni 42dp con margini 4–6dp tra header e composer (niente più cerchi sovrapposti, microfono e invio separati), tratto sottile 1.65, tab 25. Bolla in uscita min 108dp con padding 14 e riga ora+spunte spaziata: anche "ciao" si legge intero con ora e doppia spunta. Vero Liquid Glass Apple chiaro (vetro trasparente con rifrazione sopra aurora chiara, come Telegram iOS nuovo), tab bar a capsula h76, composer h60. L'APK pesa ~419 KB perché è solo UI Java: niente TDLib/librerie native finché non arrivano le credenziali api_id/api_hash; crescerà quando TDLib sarà integrato.
 (`assets/logo.png`, icona adattiva in safe zone, logo vero nella card login
 e accanto al titolo) e Liquid Glass serio migliorato secondo i principi di
 liquidglassdesign.com: rifrazione a lente sui bordi (bande inset con zoom
