@@ -15,10 +15,11 @@ Niente arcobaleno: sfondo blu notte neutro, vetro sobrio.
 - `search`    #242F3D  campo ricerca / input
 - `text`      #FFFFFF
 - `sub`       #8A9BA8  anteprime, orari, sottotitoli
-- `accent`    #2AABEE  link, badge, FAB, invio
-- `accent-2`  #8774E1  gradiente logo / rim vetro
+- `accent`    #3390EC  link, badge, FAB, invio
+- `accent-2`  #4A6D9C  gradiente logo, blu ardesia sobrio
 - `hairline`  #FFFFFF14 separatori 1px
-- `glass`     bianco 10–16% + blur backdrop + rim 1px bianco 28% + speculare
+- `glass`     grafite #232E3B→#141D27 opaco 67–75% + blur backdrop forte,
+            rifrazione minima (zoom 1,5%), rim 1px neutro 9–23%, speculare 9%
 
 ## Tipografia (scala 8pt)
 - Titolo app 22 semibold · Nome chat 16 semibold · Anteprima 14 regular
@@ -28,8 +29,8 @@ Niente arcobaleno: sfondo blu notte neutro, vetro sobrio.
 ## Griglia e misure
 - Spaziature multiple di 4, margini laterali 12–16
 - Riga chat 72, avatar 54, gap 12, separatore rientrato 78
-- Ricerca pillola h40 r20 · Chip h32 r16 · Tab bar flottante h64 r32, margine 12
-- Header h64 · Composer flottante h56 r28, margine 16 · FAB 56
+- Ricerca pillola h40 r20 · Chip h32 r16 · Tab bar flottante h64 r24, margine 12
+- Header h64 · Composer flottante h56 r24, margine 16 · FAB 56
 - Bolle r18 (angolo coda r6), padding 8×12, max 430 desktop / 78% mobile
 - Icone disegnate vettoriali 24, tratto 1.8, mai emoji come icone UI
 
@@ -40,7 +41,9 @@ campo, vocale/invio), Bubble (testo, ora+spunte in linea), DatePill,
 PinnedBar, LoginCard (logo loop, campi etichettati, CTA 48 r14).
 
 ## Regole
-- Vetro vero: backdrop campionato e sfocato, rifrazione leggera, rim light,
-  speculare superiore, ombra morbida. Solo elementi flottanti.
-- Aurora: due aloni blu/viola a bassa opacità, mai saturi, mai dietro il testo.
+- Vetro serio, non giocattoloso: backdrop campionato e sfocato forte,
+  rifrazione quasi impercettibile, tinta grafite opaca, rim neutro sottile,
+  speculare appena visibile, ombra contenuta. Solo elementi flottanti.
+- Sfondo: aloni blu ardesia/grigio desaturati al 22% di opacità, niente
+  viola saturo, niente arcobaleno, mai dietro il testo.
 - Ogni schermata Android/Linux/Windows usa gli stessi token e misure (dp=px).
