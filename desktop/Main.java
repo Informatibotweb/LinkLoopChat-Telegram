@@ -32,7 +32,7 @@ public class Main implements TelegramEngine.Listener{
  JPanel chatRows=new JPanel(),bubbleBox=new JPanel();
  JScrollPane bubbleScroll;Avatar headerAvatar=new Avatar("Messaggi salvati",42,false);
  java.util.List<String[]> chatData=new ArrayList<>();
- String current="saved";TelegramEngine engine=new PendingTdlibEngine();
+ String current="saved";TelegramEngine engine=AppCredentials.embedded()?new TdlibEngine():new PendingTdlibEngine();
 
  // ---- Sfondo: blu notte + due aloni sobri (mai arcobaleno) ----
  static BufferedImage bgImg,blurred;static int bgW,bgH;
@@ -321,8 +321,8 @@ public class Main implements TelegramEngine.Listener{
    protected void paintComponent(Graphics g){ensureBg(getWidth(),getHeight());
     if(bgImg!=null)g.drawImage(bgImg,0,0,null);super.paintComponent(g);}};
   root.add(screens);f.add(root);f.setVisible(true);
-  engine.start(AppCredentials.API_ID,AppCredentials.API_HASH,this);
-  if(demo)engine.sendCode("");
+  if(demo){engine=new PendingTdlibEngine();engine.start(0,"",this);engine.sendCode("");}
+  else engine.start(AppCredentials.API_ID,AppCredentials.API_HASH,this);
   if(shot!=null){javax.swing.Timer t=new javax.swing.Timer(1000,e->{
    try{BufferedImage img=new BufferedImage(f.getWidth(),f.getHeight(),
      BufferedImage.TYPE_INT_ARGB);
@@ -358,7 +358,8 @@ public class Main implements TelegramEngine.Listener{
   preview.setOpaque(false);preview.setContentAreaFilled(false);preview.setBorderPainted(false);
   preview.setFocusPainted(false);preview.setAlignmentX(.5f);
   preview.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-  preview.addActionListener(e->engine.sendCode(""));
+  preview.addActionListener(e->{engine=new PendingTdlibEngine();engine.start(0,"",this);engine.sendCode("");});
+  if(AppCredentials.embedded())preview.setVisible(false);
   card.add(preview);
   JLabel note=lbl("<html><div style='text-align:center;width:260px'>"
    +"Client non ufficiale Nexiquar. Le credenziali dell'app sono integrate: "
@@ -790,7 +791,9 @@ public class Main implements TelegramEngine.Listener{
  public void onMessages(String chat,java.util.List<String> m){
   SwingUtilities.invokeLater(()->{
    if(!chat.equals(current))return;
-   if(m.size()==1&&bubbleBox.getComponentCount()>0)return;
+   if(m.size()==1&&bubbleBox.getComponentCount()>1){
+    String x=m.get(0);addBubble(x,x.startsWith("Tu: "));
+    bubbleBox.revalidate();bubbleBox.repaint();return;}
    bubbleBox.removeAll();addDatePill();
    for(String x:m)addBubble(x,x.startsWith("Tu: "));
    bubbleBox.revalidate();bubbleBox.repaint();});
