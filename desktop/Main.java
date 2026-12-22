@@ -170,7 +170,7 @@ public class Main implements TelegramEngine.Listener{
  }
  // ---- Icone vettoriali disegnate (tratto 1.8, 24px) ----
  static void icon(Graphics2D g,String name,int cx,int cy,int s,Color col){
-  g.setColor(col);g.setStroke(new BasicStroke(2.15f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+  g.setColor(col);g.setStroke(new BasicStroke(1.65f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
   float u=s/24f;Graphics2D t=(Graphics2D)g.create();t.translate(cx-12*u,cy-12*u);t.scale(u,u);
   switch(name){
    case "search"->{t.drawOval(4,4,11,11);t.drawLine(15,15,20,20);}
@@ -193,11 +193,11 @@ public class Main implements TelegramEngine.Listener{
    case "chat"->{t.drawRoundRect(3,4,18,13,6,6);Path2D p=new Path2D.Float();
      p.moveTo(8,17);p.lineTo(8,21);p.lineTo(13,17);t.draw(p);}
    case "person"->{t.drawOval(8,3,8,8);t.drawArc(4,13,16,12,20,140);}
-   case "gear"->{t.setStroke(new BasicStroke(2.7f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+   case "gear"->{t.setStroke(new BasicStroke(2.0f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
      for(int i=0;i<8;i++){double a=i*Math.PI/4;
      t.drawLine((int)(12+7*Math.cos(a)),(int)(12+7*Math.sin(a)),
                 (int)(12+9.5*Math.cos(a)),(int)(12+9.5*Math.sin(a)));}
-     t.setStroke(new BasicStroke(2.15f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+     t.setStroke(new BasicStroke(1.65f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
      t.drawOval(8,8,8,8);}
    case "archive"->{t.drawRoundRect(3,5,18,5,2,2);t.drawLine(5,10,5,19);
      t.drawLine(19,10,19,19);t.drawLine(5,19,19,19);t.drawLine(12,12,12,17);
@@ -226,15 +226,16 @@ public class Main implements TelegramEngine.Listener{
    Graphics2D g2=(Graphics2D)g.create();
    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
    int w=getWidth(),h=getHeight();
+   // cerchio inset di 2px: bottoni adiacenti non si toccano/sovrappongono
    if(solid){g2.setPaint(new GradientPaint(0,0,new Color(0x33,0x90,0xEC),w,h,
-     new Color(0x1E,0x7F,0xD6)));g2.fillOval(1,1,w-2,h-2);
+     new Color(0x1E,0x7F,0xD6)));g2.fillOval(2,2,w-4,h-4);
     g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,28),0,h/2,new Color(255,255,255,0)));
-    g2.fillOval(1,1,w-2,h-2);}
+    g2.fillOval(2,2,w-4,h-4);}
    else{g2.setColor(new Color(255,255,255,getModel().isRollover()||active?205:150));
-    g2.fillOval(1,1,w-2,h-2);
+    g2.fillOval(2,2,w-4,h-4);
     g2.setColor(new Color(255,255,255,190));g2.setStroke(new BasicStroke(1f));
-    g2.drawOval(1,1,w-3,h-3);}
-   icon(g2,ic,w/2,h/2,solid?24:27,solid?Color.WHITE:(active?ACCENT:fg));
+    g2.drawOval(2,2,w-5,h-5);}
+   icon(g2,ic,w/2,h/2,solid?20:21,solid?Color.WHITE:(active?ACCENT:fg));
    g2.dispose();
   }
  }
@@ -257,8 +258,8 @@ public class Main implements TelegramEngine.Listener{
    if(name.equals("Messaggi salvati"))c=new Color[]{ACCENT,new Color(0x1E,0x7F,0xD6)};
    if(name.equals("Chat archiviate"))c=new Color[]{new Color(0x5A,0x6B,0x7A),new Color(0x45,0x55,0x64)};
    g2.setPaint(new GradientPaint(0,0,c[0],size,size,c[1]));g2.fillOval(0,0,size,size);
-   if(name.equals("Messaggi salvati"))icon(g2,"saved",size/2,size/2,size*3/5,Color.WHITE);
-   else if(name.equals("Chat archiviate"))icon(g2,"archive",size/2,size/2,size*3/5,Color.WHITE);
+   if(name.equals("Messaggi salvati"))icon(g2,"saved",size/2,size/2,size*13/25,Color.WHITE);
+   else if(name.equals("Chat archiviate"))icon(g2,"archive",size/2,size/2,size*13/25,Color.WHITE);
    else{String[] p=name.trim().split("\\s+");
     String ini=(p[0].substring(0,1)+(p.length>1?p[1].substring(0,1):"")).toUpperCase(Locale.ITALIAN);
     g2.setColor(Color.WHITE);g2.setFont(F(size*0.36f,true));
@@ -302,8 +303,8 @@ public class Main implements TelegramEngine.Listener{
   if(ic!=null){JComponent icc=new JComponent(){protected void paintComponent(Graphics g){
     Graphics2D g2=(Graphics2D)g.create();
     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-    icon(g2,ic,getWidth()/2,getHeight()/2,22,SUB);g2.dispose();}};
-   icc.setPreferredSize(new Dimension(26,26));p.add(icc,BorderLayout.WEST);}
+    icon(g2,ic,getWidth()/2,getHeight()/2,20,SUB);g2.dispose();}};
+   icc.setPreferredSize(new Dimension(24,24));p.add(icc,BorderLayout.WEST);}
   p.add(field(t,hint));return p;
  }
  Main(boolean demo,String shot){
@@ -412,9 +413,9 @@ public class Main implements TelegramEngine.Listener{
   titleLeft.setOpaque(false);titleLeft.add(logoView(30));
   titleLeft.add(lbl("LinkLoopChat",26,TEXT,true));
   titleRow.add(titleLeft,BorderLayout.WEST);
-  JPanel ttools=new JPanel(new FlowLayout(FlowLayout.RIGHT,2,0));ttools.setOpaque(false);
-  IconButton plus=new IconButton("plus",44);plus.addActionListener(e->contactsDialog());
-  IconButton dots=new IconButton("dots",44);dots.addActionListener(e->settingsDialog());
+  JPanel ttools=new JPanel(new FlowLayout(FlowLayout.RIGHT,6,0));ttools.setOpaque(false);
+  IconButton plus=new IconButton("plus",42);plus.addActionListener(e->contactsDialog());
+  IconButton dots=new IconButton("dots",42);dots.addActionListener(e->settingsDialog());
   ttools.add(plus);ttools.add(dots);titleRow.add(ttools,BorderLayout.EAST);
   lh.add(titleRow);lh.add(Box.createVerticalStrut(12));
   JPanel searchBox=pillField(search,"Cerca chat","search",SEARCH);
@@ -464,11 +465,11 @@ public class Main implements TelegramEngine.Listener{
      int w=getWidth(),h=getHeight();boolean sel=idx==0;
      if(sel||hov){g2.setColor(new Color(0x0A,0x84,0xFF,sel?70:36));
       g2.fill(new RoundRectangle2D.Float(2,1,w-4,h-2,60,60));}
-     icon(g2,tabs[idx][0],w/2,21,30,sel?ACCENT:ICON);
-     if(idx==0){g2.setColor(new Color(0xFF,0x3B,0x30));g2.fillOval(w/2+6,1,20,20);
+     icon(g2,tabs[idx][0],w/2,21,25,sel?ACCENT:ICON);
+     if(idx==0){g2.setColor(new Color(0xFF,0x3B,0x30));g2.fillOval(w/2+5,2,18,18);
       g2.setColor(Color.WHITE);g2.setFont(F(12,true));
       FontMetrics fm=g2.getFontMetrics();
-      g2.drawString("6",w/2+6+(20-fm.stringWidth("6"))/2,1+(20+fm.getAscent()-fm.getDescent())/2);}
+      g2.drawString("6",w/2+5+(18-fm.stringWidth("6"))/2,2+(18+fm.getAscent()-fm.getDescent())/2);}
      g2.setColor(sel?ACCENT:ICON);g2.setFont(F(12,sel));
      FontMetrics fm=g2.getFontMetrics();
      g2.drawString(tabs[idx][1],(w-fm.stringWidth(tabs[idx][1]))/2,h-5);
@@ -491,10 +492,10 @@ public class Main implements TelegramEngine.Listener{
   chatSub.setFont(F(13,false));chatSub.setForeground(SUB);
   rt.add(Box.createVerticalStrut(3));rt.add(chatTitle);
   rt.add(Box.createVerticalStrut(2));rt.add(chatSub);header.add(rt);
-  JPanel tools=new JPanel(new FlowLayout(FlowLayout.RIGHT,2,4));tools.setOpaque(false);
-  IconButton call=new IconButton("phone",44);call.addActionListener(e->profileDialog());
-  IconButton bs=new IconButton("search",44);bs.addActionListener(e->searchMessages());
-  IconButton bp=new IconButton("dots",44);bp.addActionListener(e->profileDialog());
+  JPanel tools=new JPanel(new FlowLayout(FlowLayout.RIGHT,6,2));tools.setOpaque(false);
+  IconButton call=new IconButton("phone",42);call.addActionListener(e->profileDialog());
+  IconButton bs=new IconButton("search",42);bs.addActionListener(e->searchMessages());
+  IconButton bp=new IconButton("dots",42);bp.addActionListener(e->profileDialog());
   tools.add(call);tools.add(bs);tools.add(bp);header.add(tools,BorderLayout.EAST);
   JPanel north=new JPanel(new BorderLayout());north.setOpaque(false);
   north.add(header,BorderLayout.NORTH);
@@ -523,18 +524,18 @@ public class Main implements TelegramEngine.Listener{
   JPanel compWrap=new JPanel(new BorderLayout());compWrap.setOpaque(false);
   compWrap.setBorder(new EmptyBorder(4,16,14,16));
   GlassPanel composer=new GlassPanel(new BorderLayout(4,0),31);
-  composer.setBorder(new EmptyBorder(8,8,8,8));
-  composer.setPreferredSize(new Dimension(600,62));
-  JPanel cbtns=new JPanel(new FlowLayout(FlowLayout.LEFT,2,0));cbtns.setOpaque(false);
-  IconButton emoji=new IconButton("emoji",44);emoji.addActionListener(e->emojiMenu(emoji));
-  IconButton attach=new IconButton("clip",44);attach.addActionListener(e->attachMenu(attach));
+  composer.setBorder(new EmptyBorder(7,8,7,8));
+  composer.setPreferredSize(new Dimension(600,60));
+  JPanel cbtns=new JPanel(new FlowLayout(FlowLayout.LEFT,4,0));cbtns.setOpaque(false);
+  IconButton emoji=new IconButton("emoji",42);emoji.addActionListener(e->emojiMenu(emoji));
+  IconButton attach=new IconButton("clip",42);attach.addActionListener(e->attachMenu(attach));
   cbtns.add(emoji);cbtns.add(attach);composer.add(cbtns,BorderLayout.WEST);
   field(msg,"Messaggio");msg.setFont(F(15.5f,false));
   JPanel msgWrap=new JPanel(new BorderLayout());msgWrap.setOpaque(false);
   msgWrap.setBorder(new EmptyBorder(0,6,0,6));msgWrap.add(msg);composer.add(msgWrap);
-  JPanel east=new JPanel(new FlowLayout(FlowLayout.RIGHT,4,0));east.setOpaque(false);
-  IconButton mic=new IconButton("mic",44);mic.addActionListener(e->voice(mic));
-  IconButton send=new IconButton("send",44);send.solid=true;
+  JPanel east=new JPanel(new FlowLayout(FlowLayout.RIGHT,6,0));east.setOpaque(false);
+  IconButton mic=new IconButton("mic",42);mic.addActionListener(e->voice(mic));
+  IconButton send=new IconButton("send",42);send.solid=true;
   ActionListener doSend=e->{String t=msg.getText().trim();if(t.isEmpty())return;
    addBubble(replyTo==null?t:"↩ "+replyTo+"\n"+t,true);
    replyTo=null;msg.setText("");engine.sendMessage(current,t);};
@@ -576,12 +577,12 @@ public class Main implements TelegramEngine.Listener{
    if(flag(c,'v')){g2.setColor(ACCENT);g2.fillOval(nx,17,15,15);
     g2.setColor(Color.WHITE);g2.setStroke(new BasicStroke(1.7f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
     g2.drawPolyline(new int[]{nx+4,nx+7,nx+11},new int[]{25,28,21},3);nx+=20;}
-   if(flag(c,'m'))icon(g2,"mute",nx+9,25,18,SUB);
+   if(flag(c,'m'))icon(g2,"mute",nx+9,25,16,SUB);
    // ora + spunte
    g2.setFont(F(12,false));
    String time=c.length>3?c[3]:"";int tw=g2.getFontMetrics().stringWidth(time);
    int rx=w-12-tw;
-   if(flag(c,'t'))icon(g2,"check",rx-14,25,18,ACCENT);
+   if(flag(c,'t'))icon(g2,"check",rx-14,25,16,ACCENT);
    g2.setColor(SUB);g2.drawString(time,rx,29);
    // anteprima
    g2.setFont(F(14,false));g2.setColor(SUB);
@@ -598,7 +599,7 @@ public class Main implements TelegramEngine.Listener{
     g2.fill(new RoundRectangle2D.Float(w-12-bw,40,bw,22,22,22));
     g2.setColor(Color.WHITE);
     g2.drawString(c[4],w-12-bw+(bw-g2.getFontMetrics().stringWidth(c[4]))/2,55);
-   }else if(flag(c,'p'))icon(g2,"pin",w-21,51,18,SUB);
+   }else if(flag(c,'p'))icon(g2,"pin",w-21,51,16,SUB);
    if(!sel){g2.setColor(HAIR);g2.fillRect(tx,h-1,w-tx-12,1);}
    g2.dispose();
   }
@@ -635,10 +636,10 @@ public class Main implements TelegramEngine.Listener{
   JPanel line=new JPanel(new FlowLayout(mine?FlowLayout.RIGHT:FlowLayout.LEFT,0,3));
   line.setOpaque(false);line.setMaximumSize(new Dimension(2000,200));
   String clean=text.startsWith("Tu: ")?text.substring(4):text;
-  // larghezza dal testo (max 430, min 120)
+  // larghezza dal testo (max 430, min 118 in uscita: "ciao"+ora+spunte interi)
   JLabel measure=new JLabel();measure.setFont(F(15,false));
   int tw=measure.getFontMetrics(measure.getFont()).stringWidth(clean);
-  int bw=Math.min(430,Math.max(150,tw+34));
+  int bw=Math.min(430,Math.max(mine?118:104,tw+38));
   JPanel b=new JPanel(){protected void paintComponent(Graphics g){
    Graphics2D g2=(Graphics2D)g.create();
    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
@@ -657,19 +658,20 @@ public class Main implements TelegramEngine.Listener{
    g2.setColor(new Color(0,0,0,30));g2.setStroke(new BasicStroke(1f));g2.draw(p);
    g2.dispose();super.paintComponent(g);}};
   b.setOpaque(false);b.setLayout(new BoxLayout(b,BoxLayout.Y_AXIS));
-  b.setBorder(new EmptyBorder(8,13,6,13));
-  JLabel t=new JLabel("<html><div style='width:"+(bw-26)+"px'>"
+  b.setBorder(new EmptyBorder(9,14,7,14));b.setMinimumSize(new Dimension(mine?118:104,0));
+  JLabel t=new JLabel("<html><div style='width:"+(bw-28)+"px'>"
    +escape(clean).replace("\n","<br>")+"</div></html>");
   t.setFont(F(15,false));t.setForeground(TEXT);b.add(t);
-  JPanel meta=new JPanel(new FlowLayout(FlowLayout.RIGHT,3,0));meta.setOpaque(false);
+  b.add(Box.createVerticalStrut(3));
+  JPanel meta=new JPanel(new FlowLayout(FlowLayout.RIGHT,5,0));meta.setOpaque(false);
   meta.setMaximumSize(new Dimension(2000,16));
   JLabel mt=lbl(mine?"14:22":"14:21",11,mine?new Color(0x5A,0x8A,0x4A):SUB,false);
   meta.add(mt);
   if(mine){JComponent ck=new JComponent(){protected void paintComponent(Graphics g){
     Graphics2D g2=(Graphics2D)g.create();
     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-    icon(g2,"check",9,8,17,ACCENT);g2.dispose();}};
-   ck.setPreferredSize(new Dimension(18,15));meta.add(ck);}
+    icon(g2,"check",9,7,15,ACCENT);g2.dispose();}};
+   ck.setPreferredSize(new Dimension(19,14));meta.add(ck);}
   b.add(meta);
   b.addMouseListener(new MouseAdapter(){
    public void mousePressed(MouseEvent e){
