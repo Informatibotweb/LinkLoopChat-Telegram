@@ -41,6 +41,17 @@ public final class TdlibEngine implements TelegramEngine {
  private volatile ScheduledFuture<?> pendingEmit=null;
  private int extraSeq=0;
  private volatile boolean paramsSent=false;
+ // Sticker / forum topics / ricerca pubblica
+ private volatile long currentThreadId=0;
+ private volatile String pendingOpenChat=null,topicsWantedChat=null;
+ private volatile boolean stickerSetsWanted=false,publicWanted=false;
+ private volatile List<Map<String,Object>> installedSets=new ArrayList<>();
+ private final Map<String,List<Map<String,Object>>> stickersByScope=new ConcurrentHashMap<>();
+ private final Set<String> stickerScopesWanted=ConcurrentHashMap.newKeySet();
+ private final Map<String,String> stickerEmojiById=new ConcurrentHashMap<>();
+ private final Map<String,List<Map<String,Object>>> topicsByChat=new ConcurrentHashMap<>();
+ private volatile List<String> publicChatIds=new ArrayList<>();
+ private final Set<String> supergroupRequested=ConcurrentHashMap.newKeySet();
 
  public void start(int apiId,String apiHash,Listener listener){
   this.apiId=apiId;this.apiHash=apiHash;this.l=listener;
@@ -107,17 +118,25 @@ public final class TdlibEngine implements TelegramEngine {
    authState(type,m);
   }else if(type.equals("error")){
    String msg=str(m.get("message"));
-   if(extra.startsWith("callback")&&l!=null)l.onNotice(friendlyError(msg));
+   if(extra.startsWith("openCheck:")&&pendingOpenChat!=null){
+    // Supergroup non leggibile: apri comunque la cronologia normale.
+    String id=pendingOpenChat;pendingOpenChat=null;
+    if(id.equals(currentChat))openChatHistory(id);
+   }else if(isNoticeExtra(extra)&&l!=null)l.onNotice(friendlyError(msg));
    else if(l!=null)l.onState(state,friendlyError(msg));
   }else if(type.equals("updateNewChat")){
    Map<String,Object> chat=asMap(m.get("chat"));
-   chats.put(str(chat.get("id")),chat);registerChatPhoto(chat);scheduleEmit();
+   chats.put(str(chat.get("id")),chat);registerChatPhoto(chat);ensureSupergroup(chat);scheduleEmit();
   }else if(type.equals("chat")){
-   chats.put(str(m.get("id")),m);registerChatPhoto(m);
-   if(extra.equals("openContact")){
+   chats.put(str(m.get("id")),m);registerChatPhoto(m);ensureSupergroup(m);
+   if(extra.equals("openContact")||extra.startsWith("openPublic:")){
     String id=str(m.get("id"));currentChat=id;
     if(l!=null)l.onNavigateChat(id,chatTitle(m));
     openChat(id);
+   }else if(extra.startsWith("openChatFetch:")){
+    openChat(str(m.get("id")));
+   }else if(extra.startsWith("publicChat:")){
+    emitPublicChats();
    }
    scheduleEmit();
   }else if(type.equals("updateChatTitle")){
@@ -174,9 +193,9 @@ public final class TdlibEngine implements TelegramEngine {
    scheduleEmit();
   }else if(type.equals("updateSupergroup")){
    Map<String,Object> g=asMap(m.get("supergroup"));
-   supergroups.put(str(g.get("id")),g);scheduleEmit();
+   supergroups.put(str(g.get("id")),g);maybeResumeOpen();scheduleEmit();
   }else if(type.equals("supergroup")){
-   supergroups.put(str(m.get("id")),m);scheduleEmit();
+   supergroups.put(str(m.get("id")),m);maybeResumeOpen();scheduleEmit();
   }else if(type.equals("updateSupergroupFullInfo")||type.equals("supergroupFullInfo")){
    String id=type.equals("supergroupFullInfo")?extraValue(extra):str(m.get("supergroup_id"));
    Map<String,Object> full=type.equals("supergroupFullInfo")?m:asMap(m.get("supergroup_full_info"));
@@ -205,45 +224,124 @@ public final class TdlibEngine implements TelegramEngine {
    Map<String,Object> msg=asMap(m.get("message"));
    registerMessage(msg);
    String chatId=str(msg.get("chat_id"));
-   if(chatId.equals(currentChat))emitMessages(chatId);
+   if(chatId.equals(currentChat)&&threadMatchesOpen(msg))emitMessages(chatId);
    scheduleEmit();
   }else if(type.equals("updateMessageContent")){
    String chatId=str(m.get("chat_id")),id=str(m.get("message_id"));
-   Map<String,Map<String,Object>> byId=messagesByChat.get(chatId);
-   if(byId!=null&&byId.containsKey(id)){
-    byId.get(id).put("content",m.get("new_content"));registerMessage(byId.get(id));
-    if(chatId.equals(currentChat))emitMessages(chatId);}
+   String key=findBucket(chatId,id);
+   if(key!=null){
+    Map<String,Object> msg=messagesByChat.get(key).get(id);
+    msg.put("content",m.get("new_content"));registerMessage(msg,key);
+    if(key.equals(currentViewKey()))emitMessages(chatId);}
   }else if(type.equals("updateMessageEdited")){
    String chatId=str(m.get("chat_id")),id=str(m.get("message_id"));
-   Map<String,Map<String,Object>> byId=messagesByChat.get(chatId);
-   if(byId!=null&&byId.containsKey(id)){
-    byId.get(id).put("edit_date",m.get("edit_date"));
-    if(m.get("reply_markup")!=null)byId.get(id).put("reply_markup",m.get("reply_markup"));
-    if(chatId.equals(currentChat))emitMessages(chatId);}
+   String key=findBucket(chatId,id);
+   if(key!=null){
+    Map<String,Object> msg=messagesByChat.get(key).get(id);
+    msg.put("edit_date",m.get("edit_date"));
+    if(m.get("reply_markup")!=null)msg.put("reply_markup",m.get("reply_markup"));
+    if(key.equals(currentViewKey()))emitMessages(chatId);}
   }else if(type.equals("updateDeleteMessages")){
-   String chatId=str(m.get("chat_id"));
-   Map<String,Map<String,Object>> byId=messagesByChat.get(chatId);
-   if(byId!=null){for(Object x:list(m.get("message_ids")))byId.remove(str(x));
-    if(chatId.equals(currentChat))emitMessages(chatId);}
+   String chatId=str(m.get("chat_id"));boolean hit=false;
+   for(Map.Entry<String,Map<String,Map<String,Object>>> e:messagesByChat.entrySet()){
+    if(!e.getKey().equals(chatId)&&!e.getKey().startsWith(chatId+"#"))continue;
+    for(Object x:list(m.get("message_ids")))
+     if(e.getValue().remove(str(x))!=null&&e.getKey().equals(currentViewKey()))hit=true;
+   }
+   if(hit)emitMessages(chatId);
   }else if(type.equals("updateMessageSendSucceeded")){
    Map<String,Object> msg=asMap(m.get("message"));
    registerMessage(msg);
-   if(str(msg.get("chat_id")).equals(currentChat))emitMessages(currentChat);
+   if(str(msg.get("chat_id")).equals(currentChat)&&threadMatchesOpen(msg))
+    emitMessages(currentChat);
   }else if(type.equals("messages")){
-   if(extra.startsWith("hist:")){
-    String chatId=extra.substring(5);
-    Map<String,Map<String,Object>> byId=
-      messagesByChat.computeIfAbsent(chatId,k->new ConcurrentHashMap<>());
+   if(extra.startsWith("hist:")||extra.startsWith("histTopic:")){
+    // hist:<chatId> oppure histTopic:<chatId>#<topicId>: bucket separati.
+    String key=extra.startsWith("histTopic:")?extra.substring(10):extra.substring(5);
+    String chatId=key.contains("#")?key.substring(0,key.indexOf('#')):key;
     for(Object x:list(m.get("messages"))){
      Map<String,Object> msg=asMap(x);
-     if(!msg.isEmpty()){byId.put(str(msg.get("id")),msg);registerMessage(msg);}
+     if(!msg.isEmpty())registerMessage(msg,key);
     }
-    emitMessages(chatId);
+    emitMessagesKey(chatId,key);
    }
   }else if(type.equals("message")){
    if(extra.startsWith("pinned:")){
     String chatId=extra.substring(7);
     pinnedText.put(chatId,messageText(m));registerMessage(m);scheduleEmit();
+   }
+  }else if(type.equals("stickerSets")){
+   List<Map<String,Object>> sets=new ArrayList<>();
+   for(Object x:list(m.get("sets"))){
+    Map<String,Object> set=asMap(x);sets.add(set);
+    downloadFile(fileId(asMap(asMap(set.get("thumbnail")).get("file"))),16);
+   }
+   installedSets=sets;emitStickerSets();
+   // stickerSetInfo non ha il conteggio: chiedilo con getStickerSet (senza scaricare).
+   for(Map<String,Object> set:sets){
+    if(set.get("stickers") instanceof List)continue;
+    Map<String,Object> r=req("getStickerSet","stickerSetCount:"+str(set.get("id")));
+    try{r.put("set_id",Long.parseLong(str(set.get("id"))));}catch(Exception e){continue;}
+    send(r);}
+  }else if(type.equals("stickerSet")&&extra.startsWith("stickerSetCount:")){
+   String setId=extra.substring(16);
+   for(Map<String,Object> set:installedSets)
+    if(str(set.get("id")).equals(setId))
+     set.put("sticker_count",list(m.get("stickers")).size());
+   emitStickerSets();
+  }else if(type.equals("stickerSet")){
+   String scope=extra.startsWith("stickerSet:")?extra.substring(11):str(m.get("id"));
+   storeStickers(scope,list(m.get("stickers")));emitStickers(scope);
+  }else if(type.equals("stickers")){
+   String scope=extra.startsWith("stickers:")?extra.substring(9):"saved";
+   storeStickers(scope,list(m.get("stickers")));emitStickers(scope);
+  }else if(type.equals("updateFavoriteStickers")){
+   storeStickers("saved",list(m.get("stickers")));
+   if(stickerScopesWanted.contains("saved"))emitStickers("saved");
+  }else if(type.equals("updateRecentStickers")){
+   if(!Boolean.TRUE.equals(m.get("is_attached"))){
+    storeStickers("recent",list(m.get("stickers")));
+    if(stickerScopesWanted.contains("recent"))emitStickers("recent");}
+  }else if(type.equals("updateInstalledStickerSets")){
+   if(stickerSetsWanted
+      &&str(asMap(m.get("sticker_type")).get("@type")).equals("stickerTypeRegular"))
+    requestStickerSets();
+  }else if(type.equals("forumTopics")){
+   String chatId=extra.startsWith("topics:")?extra.substring(7):topicsWantedChat;
+   if(chatId!=null){
+    List<Map<String,Object>> topics=new ArrayList<>();
+    for(Object x:list(m.get("topics")))topics.add(new LinkedHashMap<>(asMap(x)));
+    topicsByChat.put(chatId,topics);emitTopics(chatId);}
+  }else if(type.equals("updateForumTopicInfo")){
+   String chatId=str(m.get("chat_id"));
+   Map<String,Object> info=asMap(m.get("info"));
+   List<Map<String,Object>> topics=
+     topicsByChat.computeIfAbsent(chatId,k->new ArrayList<>());
+   boolean found=false;
+   for(Map<String,Object> t:topics)
+    if(str(asMap(t.get("info")).get("id")).equals(str(info.get("id")))){
+     t.put("info",info);found=true;}
+   if(!found){
+    Map<String,Object> t=new LinkedHashMap<>();
+    t.put("message_thread_id",info.get("id"));t.put("info",info);
+    t.put("unread_count",0);topics.add(t);}
+   if(chatId.equals(topicsWantedChat)||chatId.equals(currentChat))emitTopics(chatId);
+  }else if(type.equals("updateForumTopic")){
+   String chatId=str(m.get("chat_id")),tid=str(m.get("message_thread_id"));
+   List<Map<String,Object>> topics=topicsByChat.get(chatId);
+   if(topics!=null)for(Map<String,Object> t:topics)
+    if(topicIdOf(t).equals(tid))t.put("unread_count",m.get("unread_count"));
+   if(chatId.equals(topicsWantedChat)||chatId.equals(currentChat))emitTopics(chatId);
+  }else if(type.equals("chats")){
+   if(extra.equals("publicSearch")){
+    List<String> ids=new ArrayList<>();
+    for(Object x:list(m.get("chat_ids")))ids.add(str(x));
+    publicChatIds=ids;
+    for(String id:ids){
+     Map<String,Object> r=req("getChat","publicChat:"+id);
+     try{r.put("chat_id",Long.parseLong(id));}catch(Exception e){continue;}
+     send(r);}
+    emitPublicChats();
    }
   }else if(type.equals("callbackQueryAnswer")){
    String text=str(m.get("text")),url=str(m.get("url"));
@@ -253,11 +351,94 @@ public final class TdlibEngine implements TelegramEngine {
     else l.onNotice("Comando bot eseguito.");
    }
   }else if(type.equals("ok")){
-   // risposte senza dati (download avviato, logout, ecc.)
+   if(extra.startsWith("installSet:")){
+    if(l!=null)l.onNotice("Pacchetto sticker installato.");
+    if(stickerSetsWanted)requestStickerSets();
+   }else if(extra.startsWith("join:")){
+    if(l!=null)l.onNotice("Iscrizione completata.");
+    scheduleEmit();
+   }
+   // altre risposte senza dati (download avviato, logout, ecc.)
   }
  }
  private String extraValue(String extra){
   int i=extra.indexOf(':');return i<0?"":extra.substring(i+1);}
+ private boolean isNoticeExtra(String extra){
+  return extra.startsWith("callback")||extra.startsWith("sticker")
+   ||extra.startsWith("topics:")||extra.startsWith("histTopic:")
+   ||extra.startsWith("public")||extra.startsWith("openPublic:")
+   ||extra.startsWith("join:")||extra.startsWith("installSet:")
+   ||extra.startsWith("favSticker")||extra.startsWith("sendSticker");}
+ /** Per username/isForum serve l'oggetto supergroup: richiedilo una volta. */
+ private void ensureSupergroup(Map<String,Object> c){
+  Map<String,Object> t=asMap(c.get("type"));
+  if(!str(t.get("@type")).equals("chatTypeSupergroup"))return;
+  String gid=str(t.get("supergroup_id"));
+  if(gid.isEmpty()||supergroups.containsKey(gid)||!supergroupRequested.add(gid))return;
+  Map<String,Object> r=req("getSupergroup","supergroup:"+gid);
+  try{r.put("supergroup_id",Long.parseLong(gid));}catch(Exception e){return;}
+  send(r);
+ }
+ private boolean isForumChat(Map<String,Object> c){
+  if(c==null)return false;
+  Map<String,Object> t=asMap(c.get("type"));
+  if(!str(t.get("@type")).equals("chatTypeSupergroup"))return false;
+  Map<String,Object> g=supergroups.get(str(t.get("supergroup_id")));
+  return g!=null&&Boolean.TRUE.equals(g.get("is_forum"));
+ }
+ private boolean isForumChat(String chatId){
+  return chatId!=null&&isForumChat(chats.get(chatId));}
+ private String usernameForChat(Map<String,Object> c){
+  Map<String,Object> t=asMap(c.get("type"));String tt=str(t.get("@type"));
+  if(tt.equals("chatTypePrivate")||tt.equals("chatTypeSecret")){
+   Map<String,Object> u=users.get(str(t.get("user_id")));
+   return u==null?"":usernameOf(u);
+  }
+  if(tt.equals("chatTypeSupergroup")){
+   Map<String,Object> g=supergroups.get(str(t.get("supergroup_id")));
+   return g==null?"":usernameOf(g);
+  }
+  return "";
+ }
+ /** Apertura in attesa dell'oggetto supergroup (per sapere se e' forum). */
+ private void maybeResumeOpen(){
+  String id=pendingOpenChat;if(id==null)return;
+  Map<String,Object> c=chats.get(id);if(c==null)return;
+  Map<String,Object> t=asMap(c.get("type"));
+  if(str(t.get("@type")).equals("chatTypeSupergroup")
+     &&!supergroups.containsKey(str(t.get("supergroup_id"))))return;
+  pendingOpenChat=null;
+  if(id.equals(currentChat))openChat(id);
+ }
+ private long effectiveThread(String chatId,long threadId){
+  // Nei forum il topic Generale ha id 1; TDLib puo' dare thread 0 sui suoi messaggi.
+  return threadId==0&&isForumChat(chatId)?1:threadId;
+ }
+ private boolean threadMatchesOpen(Map<String,Object> msg){
+  String chatId=str(msg.get("chat_id"));
+  if(!isForumChat(chatId))return true;
+  if(currentThreadId==0)return false; // lista sezioni aperta: non inquinare
+  return effectiveThread(chatId,longOf(msg.get("message_thread_id")))==currentThreadId;
+ }
+ private String bucketKeyOf(Map<String,Object> msg){
+  String chatId=str(msg.get("chat_id"));
+  long thread=effectiveThread(chatId,longOf(msg.get("message_thread_id")));
+  return isForumChat(chatId)&&thread>0?chatId+"#"+thread:chatId;
+ }
+ private String currentViewKey(){
+  if(currentChat==null)return null;
+  return currentThreadId>0?currentChat+"#"+currentThreadId:currentChat;
+ }
+ private String findBucket(String chatId,String messageId){
+  for(Map.Entry<String,Map<String,Map<String,Object>>> e:messagesByChat.entrySet())
+   if((e.getKey().equals(chatId)||e.getKey().startsWith(chatId+"#"))
+      &&e.getValue().containsKey(messageId))return e.getKey();
+  return null;
+ }
+ private void addThread(Map<String,Object> r,String chat){
+  if(chat!=null&&chat.equals(currentChat)&&currentThreadId>0)
+   r.put("message_thread_id",currentThreadId);
+ }
  private void authState(String type,Map<String,Object> s){
   switch(type){
    case "authorizationStateWaitTdlibParameters": {
@@ -308,13 +489,22 @@ public final class TdlibEngine implements TelegramEngine {
     r.put("chat_list",obj("@type","chatListMain"));r.put("limit",100);send(r);
     Map<String,Object> ra=req("loadChats");
     ra.put("chat_list",obj("@type","chatListArchive"));ra.put("limit",100);send(ra);
-    send(req("getMe","me"));requestContacts();scheduleEmit();break;
+    send(req("getMe","me"));requestContacts();
+    if(stickerSetsWanted)requestStickerSets();
+    for(String scope:new ArrayList<>(stickerScopesWanted)){
+     if(scope.equals("saved"))requestSavedStickers();
+     else if(scope.equals("recent"))requestRecentStickers();
+     else requestStickerSet(scope);}
+    scheduleEmit();break;
    case "authorizationStateLoggingOut":
    case "authorizationStateClosing":
     state=State.NEED_PHONE;break;
    case "authorizationStateClosed":
     state=State.NEED_PHONE;paramsSent=false;
     chats.clear();messagesByChat.clear();contactIds=new ArrayList<>();meId="";
+    currentThreadId=0;pendingOpenChat=null;topicsWantedChat=null;
+    installedSets=new ArrayList<>();stickersByScope.clear();
+    stickerScopesWanted.clear();topicsByChat.clear();publicChatIds=new ArrayList<>();
     if(l!=null)l.onState(state,"Sessione chiusa. Accedi di nuovo con numero e codice.");
     break;
    default:break;
@@ -348,15 +538,40 @@ public final class TdlibEngine implements TelegramEngine {
   r.put("password",password==null?"":password);send(r);
  }
  public void openChat(String id){
-  currentChat=id;
+  currentChat=id;currentThreadId=0;
   if(id==null||!id.matches("-?\\d+"))return;
+  Map<String,Object> c=chats.get(id);
+  if(c==null){
+   // Chat mai vista (es. da ricerca pubblica): prima getChat, poi si decide.
+   Map<String,Object> r=req("getChat","openChatFetch:"+id);
+   r.put("chat_id",Long.parseLong(id));send(r);return;
+  }
+  Map<String,Object> t=asMap(c.get("type"));
+  if(str(t.get("@type")).equals("chatTypeSupergroup")
+     &&!supergroups.containsKey(str(t.get("supergroup_id")))){
+   // Non so ancora se e' forum: aspetta il supergroup, niente cronologia a caso.
+   pendingOpenChat=id;
+   String gid=str(t.get("supergroup_id"));supergroupRequested.add(gid);
+   Map<String,Object> r=req("getSupergroup","openCheck:"+id);
+   r.put("supergroup_id",Long.parseLong(gid));send(r);
+   requestChatInfo(id);loadPinned(id);
+   Map<String,Object> open=req("openChat");open.put("chat_id",Long.parseLong(id));send(open);
+   return;
+  }
+  pendingOpenChat=null;
+  requestChatInfo(id);loadPinned(id);
+  Map<String,Object> open=req("openChat");open.put("chat_id",Long.parseLong(id));send(open);
+  if(isForumChat(c)){
+   // Forum: la UI mostra la lista sezioni, nessuna sezione caricata a caso.
+   requestTopics(id);
+  }else openChatHistory(id);
+ }
+ private void openChatHistory(String id){
   Map<String,Object> r=obj("@type","getChatHistory");
   r.put("@extra","hist:"+id);
   r.put("chat_id",Long.parseLong(id));
   r.put("from_message_id",0L);r.put("offset",0);r.put("limit",80);
   r.put("only_local",false);send(r);
-  requestChatInfo(id);loadPinned(id);
-  Map<String,Object> open=req("openChat");open.put("chat_id",Long.parseLong(id));send(open);
  }
  public void sendMessage(String chat,String text){
   if(chat==null||!chat.matches("-?\\d+")||text==null||text.trim().isEmpty())return;
@@ -366,7 +581,7 @@ public final class TdlibEngine implements TelegramEngine {
   ft.put("text",text);ft.put("entities",new ArrayList<>());
   content.put("text",ft);content.put("clear_draft",true);
   Map<String,Object> r=req("sendMessage");
-  r.put("chat_id",Long.parseLong(chat));
+  r.put("chat_id",Long.parseLong(chat));addThread(r,chat);
   r.put("input_message_content",content);send(r);
  }
  public void sendFile(String chat,String path,String kind){
@@ -405,7 +620,8 @@ public final class TdlibEngine implements TelegramEngine {
    content.put("caption",caption);
   }
   Map<String,Object> r=req("sendMessage");
-  r.put("chat_id",Long.parseLong(chat));r.put("input_message_content",content);send(r);
+  r.put("chat_id",Long.parseLong(chat));addThread(r,chat);
+  r.put("input_message_content",content);send(r);
   if(l!=null)l.onNotice("Invio "+f.getName()+"…");
  }
  public void react(String chat,String messageId,String emoji){
@@ -428,6 +644,86 @@ public final class TdlibEngine implements TelegramEngine {
   r.put("chat_id",Long.parseLong(chat));r.put("message_id",Long.parseLong(messageId));
   r.put("disable_notification",false);r.put("only_for_self",false);send(r);}
  public void logout(){send(req("logOut"));}
+ // ---------- Sticker ----------
+ public void requestStickerSets(){
+  stickerSetsWanted=true;
+  if(state!=State.READY)return;
+  Map<String,Object> r=req("getInstalledStickerSets","stickerSets");
+  r.put("sticker_type",obj("@type","stickerTypeRegular"));send(r);
+ }
+ public void requestStickerSet(String id){
+  if(id==null||!id.matches("-?\\d+"))return;
+  stickerScopesWanted.add(id);
+  Map<String,Object> r=req("getStickerSet","stickerSet:"+id);
+  r.put("set_id",Long.parseLong(id));send(r);
+ }
+ public void requestSavedStickers(){
+  stickerScopesWanted.add("saved");
+  send(req("getFavoriteStickers","stickers:saved"));
+ }
+ public void requestRecentStickers(){
+  stickerScopesWanted.add("recent");
+  Map<String,Object> r=req("getRecentStickers","stickers:recent");
+  r.put("is_attached",false);send(r);
+ }
+ public void sendSticker(String chat,String stickerId){
+  if(chat==null||!chat.matches("-?\\d+")||stickerId==null||stickerId.isEmpty())return;
+  Map<String,Object> input=obj("@type","inputFileRemote");input.put("id",stickerId);
+  Map<String,Object> content=obj("@type","inputMessageSticker");
+  content.put("sticker",input);content.put("thumbnail",null);
+  content.put("width",0);content.put("height",0);
+  content.put("emoji",stickerEmojiById.getOrDefault(stickerId,""));
+  Map<String,Object> r=req("sendMessage","sendSticker");
+  r.put("chat_id",Long.parseLong(chat));addThread(r,chat);
+  r.put("input_message_content",content);send(r);
+ }
+ public void toggleFavoriteSticker(String stickerId,boolean fav){
+  if(stickerId==null||stickerId.isEmpty())return;
+  Map<String,Object> input=obj("@type","inputFileRemote");input.put("id",stickerId);
+  Map<String,Object> r=req(fav?"addFavoriteSticker":"removeFavoriteSticker","favSticker");
+  r.put("sticker",input);send(r);
+ }
+ public void installStickerSet(String id){
+  if(id==null||!id.matches("-?\\d+"))return;
+  Map<String,Object> r=req("changeStickerSet","installSet:"+id);
+  r.put("set_id",Long.parseLong(id));
+  r.put("is_installed",true);r.put("is_archived",false);send(r);
+ }
+ // ---------- Forum topics ----------
+ public void requestTopics(String chat){
+  if(chat==null||!chat.matches("-?\\d+"))return;
+  topicsWantedChat=chat;
+  Map<String,Object> r=req("getForumTopics","topics:"+chat);
+  r.put("chat_id",Long.parseLong(chat));r.put("query","");
+  r.put("offset_date",0);r.put("offset_message_id",0L);
+  r.put("offset_message_thread_id",0L);r.put("limit",100);send(r);
+ }
+ public void openTopic(String chat,String topicId){
+  if(chat==null||!chat.matches("-?\\d+")||topicId==null||!topicId.matches("-?\\d+"))return;
+  currentChat=chat;currentThreadId=Long.parseLong(topicId);
+  topicsWantedChat=chat;
+  Map<String,Object> r=req("getForumTopicHistory","histTopic:"+chat+"#"+topicId);
+  r.put("chat_id",Long.parseLong(chat));
+  r.put("message_thread_id",currentThreadId);
+  r.put("from_message_id",0L);r.put("offset",0);r.put("limit",80);send(r);
+  emitMessages(chat); // subito quanto gia' noto per questa sezione (anche vuoto)
+ }
+ // ---------- Ricerca pubblica ----------
+ public void searchPublicChats(String query){
+  publicWanted=true;
+  Map<String,Object> r=req("searchPublicChats","publicSearch");
+  r.put("query",query==null?"":query);send(r);
+ }
+ public void openPublicChat(String chatId){
+  if(chatId==null||!chatId.matches("-?\\d+"))return;
+  Map<String,Object> r=req("getChat","openPublic:"+chatId);
+  r.put("chat_id",Long.parseLong(chatId));send(r);
+ }
+ public void joinChat(String chatId){
+  if(chatId==null||!chatId.matches("-?\\d+"))return;
+  Map<String,Object> r=req("joinChat","join:"+chatId);
+  r.put("chat_id",Long.parseLong(chatId));send(r);
+ }
  public void requestContacts(){
   contactsWanted=true;
   if(state!=State.READY)return;
@@ -579,10 +875,17 @@ public final class TdlibEngine implements TelegramEngine {
   if(pendingEmit!=null&&!pendingEmit.isDone())return;
   pendingEmit=sched.schedule(()->{
    emitChats();
-   if(currentChat!=null)emitMessages(currentChat);
+   // Forum con lista sezioni aperta (o apertura in attesa): niente messaggi.
+   if(currentChat!=null&&currentThreadId>0)emitMessages(currentChat);
+   else if(currentChat!=null&&!isForumChat(currentChat)
+      &&!currentChat.equals(pendingOpenChat))emitMessages(currentChat);
    if(contactsWanted)emitContacts();
    if(profileWanted)emitProfile();
    if(infoWantedChat!=null)emitChatInfo(infoWantedChat);
+   if(stickerSetsWanted)emitStickerSets();
+   for(String scope:stickerScopesWanted)emitStickers(scope);
+   if(topicsWantedChat!=null)emitTopics(topicsWantedChat);
+   if(publicWanted)emitPublicChats();
   },300,TimeUnit.MILLISECONDS);
  }
  private void emitChats(){
@@ -592,7 +895,10 @@ public final class TdlibEngine implements TelegramEngine {
   list.sort((a,b)->Long.compare(Math.max(mainOrder(b),archiveOrder(b)),
                                  Math.max(mainOrder(a),archiveOrder(a))));
   List<String[]> rows=new ArrayList<>();
-  for(Map<String,Object> c:list){
+  for(Map<String,Object> c:list)rows.add(chatRow(c));
+  l.onChats(rows);
+ }
+ private String[] chatRow(Map<String,Object> c){
    String id=str(c.get("id"));
    Map<String,Object> last=asMap(c.get("last_message"));
    String preview=last.isEmpty()?"":messageText(last);
@@ -622,11 +928,11 @@ public final class TdlibEngine implements TelegramEngine {
     long lastId=longOf(last.get("id")),readId=longOf(c.get("last_read_outbox_message_id"));
     flags.append(readId>=lastId&&lastId>0?'t':'s');
    }
-   rows.add(new String[]{id,chatTitle(c),preview,time,unreadS,flags.toString(),
+   boolean forum=isForumChat(c);
+   if(forum)flags.append('f');
+   return new String[]{id,chatTitle(c),preview,time,unreadS,flags.toString(),
      chatPhotoPath(c),chatType(c),chatSubtitle(c),
-     pinnedText.getOrDefault(id,"")});
-  }
-  l.onChats(rows);
+     pinnedText.getOrDefault(id,""),usernameForChat(c),forum?"1":"0"};
  }
  private long orderOf(Map<String,Object> c,String listType){
   for(Object p:list(c.get("positions"))){
@@ -801,11 +1107,93 @@ public final class TdlibEngine implements TelegramEngine {
   l.onChatInfo(chatId,new String[]{chatId,chatTitle(c),username,phone,bio,
     chatPhotoPath(c),chatSubtitle(c),chatType(c),commands,members});
  }
+ // ---------- Emit sticker / topics / ricerca pubblica ----------
+ private void emitStickerSets(){
+  if(l==null)return;
+  List<String[]> rows=new ArrayList<>();
+  for(Map<String,Object> set:installedSets){
+   String count="";
+   if(set.get("stickers") instanceof List)
+    count=String.valueOf(((List<?>)set.get("stickers")).size());
+   else if(set.get("sticker_count")!=null)count=str(set.get("sticker_count"));
+   else if(set.get("count")!=null)count=str(set.get("count"));
+   rows.add(new String[]{str(set.get("id")),str(set.get("title")),
+     str(set.get("name")),count,
+     filePath(asMap(asMap(set.get("thumbnail")).get("file"))),
+     Boolean.TRUE.equals(set.get("is_installed"))?"i":""});
+  }
+  l.onStickerSets(rows);
+ }
+ private static String stickerFormatOf(Map<String,Object> s){
+  switch(str(asMap(s.get("format")).get("@type"))){
+   case "stickerFormatAnimated":return "animated";
+   case "stickerFormatVideo":return "video";
+   case "stickerFormatStatic":return "static";
+   default:
+    if(Boolean.TRUE.equals(s.get("is_animated")))return "animated";
+    if(Boolean.TRUE.equals(s.get("is_video")))return "video";
+    return "static";
+  }
+ }
+ private void storeStickers(String scope,List<Object> raw){
+  List<Map<String,Object>> stickers=new ArrayList<>();
+  int n=0;
+  for(Object x:raw){
+   if(n++>=120)break;
+   Map<String,Object> s=asMap(x);stickers.add(s);
+   Map<String,Object> f=asMap(s.get("sticker"));
+   String remoteId=str(asMap(f.get("remote")).get("id"));
+   if(!remoteId.isEmpty())stickerEmojiById.put(remoteId,str(s.get("emoji")));
+   downloadFile(fileId(f),18);
+   downloadFile(fileId(asMap(asMap(s.get("thumbnail")).get("file"))),22);
+  }
+  stickersByScope.put(scope,stickers);
+ }
+ private void emitStickers(String scope){
+  if(l==null)return;
+  List<String[]> rows=new ArrayList<>();
+  for(Map<String,Object> s:stickersByScope.getOrDefault(scope,Collections.emptyList())){
+   Map<String,Object> f=asMap(s.get("sticker"));
+   rows.add(new String[]{str(asMap(f.get("remote")).get("id")),str(s.get("emoji")),
+     filePath(f),filePath(asMap(asMap(s.get("thumbnail")).get("file"))),
+     stickerFormatOf(s),str(s.get("set_id")),
+     str(s.get("width")),str(s.get("height"))});
+  }
+  l.onStickers(scope,rows);
+ }
+ private String topicIdOf(Map<String,Object> t){
+  String id=str(t.get("message_thread_id"));
+  if(id.isEmpty()||id.equals("0"))id=str(asMap(t.get("info")).get("id"));
+  return id;
+ }
+ private void emitTopics(String chatId){
+  if(l==null||chatId==null)return;
+  List<String[]> rows=new ArrayList<>();
+  for(Map<String,Object> t:topicsByChat.getOrDefault(chatId,Collections.emptyList())){
+   Map<String,Object> info=asMap(t.get("info"));
+   rows.add(new String[]{topicIdOf(t),str(info.get("name")),
+     str(t.get("unread_count")),str(asMap(info.get("icon")).get("color")),
+     Boolean.TRUE.equals(info.get("is_closed"))?"1":"0"});
+  }
+  l.onTopics(chatId,rows);
+ }
+ private void emitPublicChats(){
+  if(l==null)return;
+  List<String[]> rows=new ArrayList<>();
+  for(String id:publicChatIds){
+   Map<String,Object> c=chats.get(id);
+   if(c!=null)rows.add(chatRow(c));
+  }
+  l.onPublicChats(rows);
+ }
  // ---------- Messaggi / media ----------
  private void registerMessage(Map<String,Object> msg){
+  registerMessage(msg,bucketKeyOf(msg));
+ }
+ private void registerMessage(Map<String,Object> msg,String bucketKey){
   String chatId=str(msg.get("chat_id")),id=str(msg.get("id"));
   if(chatId.isEmpty()||id.isEmpty())return;
-  messagesByChat.computeIfAbsent(chatId,k->new ConcurrentHashMap<>()).put(id,msg);
+  messagesByChat.computeIfAbsent(bucketKey,k->new ConcurrentHashMap<>()).put(id,msg);
   Media media=mediaOf(msg);
   if(!media.mainFileId.isEmpty()){
    messageMainFile.put(chatId+":"+id,media.mainFileId);
@@ -819,8 +1207,13 @@ public final class TdlibEngine implements TelegramEngine {
   }
  }
  private void emitMessages(String chatId){
+  String key=chatId!=null&&chatId.equals(currentChat)&&currentThreadId>0
+    ?chatId+"#"+currentThreadId:chatId;
+  emitMessagesKey(chatId,key);
+ }
+ private void emitMessagesKey(String chatId,String key){
   if(l==null||chatId==null)return;
-  Map<String,Map<String,Object>> byId=messagesByChat.get(chatId);
+  Map<String,Map<String,Object>> byId=messagesByChat.get(key);
   List<String[]> rows=new ArrayList<>();
   if(byId!=null){
    List<Map<String,Object>> msgs=new ArrayList<>(byId.values());
@@ -853,7 +1246,8 @@ public final class TdlibEngine implements TelegramEngine {
   return new String[]{str(msg.get("id")),messageText(msg),mine?"1":"0",time,
     media.kind,media.mainPath,media.thumbPath,media.fileName,media.mime,
     String.valueOf(media.size),String.valueOf(media.duration),
-    inlineKeyboard(msg),sender};
+    inlineKeyboard(msg),sender,media.stickerFormat,media.stickerSetId,
+    media.stickerRemoteId,String.valueOf(longOf(msg.get("message_thread_id")))};
  }
  private static String b64(String s){
   return Base64.getUrlEncoder().withoutPadding()
@@ -892,7 +1286,7 @@ public final class TdlibEngine implements TelegramEngine {
  }
  private static final class Media{
   String kind="text",mainFileId="",thumbFileId="",mainPath="",thumbPath="",
-    fileName="",mime="";
+    fileName="",mime="",stickerFormat="",stickerSetId="",stickerRemoteId="";
   long size=0,duration=0;boolean autoDownload=false;
  }
  private Media mediaOf(Map<String,Object> msg){
@@ -964,7 +1358,14 @@ public final class TdlibEngine implements TelegramEngine {
     Map<String,Object> s=asMap(content.get("sticker"));
     Map<String,Object> f=asMap(s.get("sticker"));
     media.mainFileId=fileId(f);media.mainPath=filePath(f);
-    media.size=longOf(f.get("size"));media.mime="image/webp";
+    media.size=longOf(f.get("size"));
+    media.stickerFormat=stickerFormatOf(s);
+    media.mime=media.stickerFormat.equals("animated")?"application/x-tgsticker"
+      :media.stickerFormat.equals("video")?"video/webm":"image/webp";
+    media.stickerSetId=str(s.get("set_id"));
+    media.stickerRemoteId=str(asMap(f.get("remote")).get("id"));
+    if(!media.stickerRemoteId.isEmpty())
+     stickerEmojiById.put(media.stickerRemoteId,str(s.get("emoji")));
     thumbOf(media,asMap(s.get("thumbnail")));break;}
    default:media.kind="text";break;
   }
