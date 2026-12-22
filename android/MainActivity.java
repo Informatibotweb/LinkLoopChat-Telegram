@@ -9,12 +9,15 @@ import java.util.*;
  *  Nexiquar Store solo sugli elementi flottanti. Stessi token del desktop.
  *  Accesso solo numero + codice, credenziali integrate da Nexiquar. */
 public class MainActivity extends Activity implements TelegramEngine.Listener{
- static final int BG=Color.rgb(0x0E,0x16,0x21),PANE=Color.rgb(0x17,0x21,0x2B),
-  PANE2=Color.rgb(0x1C,0x2A,0x38),SELECTED=Color.rgb(0x2B,0x52,0x78),
-  BUBBLE_IN=Color.rgb(0x18,0x25,0x33),BUBBLE_OUT=Color.rgb(0x2B,0x52,0x78),
-  SEARCH=Color.rgb(0x24,0x2F,0x3D),TEXT=Color.WHITE,SUB=Color.rgb(0x8A,0x9B,0xA8),
-  ACCENT=Color.rgb(0x33,0x90,0xEC),VIOLET=Color.rgb(0x4A,0x6D,0x9C),
-  HAIR=Color.argb(20,255,255,255),GREEN=Color.rgb(0x0A,0xC2,0x5E);
+ // Tema chiaro Apple iOS 26: contenuto bianco, vetro trasparente sopra
+ static final int BG=Color.rgb(0xE6,0xED,0xF7),PANE=Color.WHITE,
+  PANE2=Color.rgb(0xEE,0xF3,0xF8),SELECTED=Color.rgb(0xDC,0xEE,0xFF),
+  BUBBLE_IN=Color.WHITE,BUBBLE_OUT=Color.rgb(0xDF,0xF5,0xD2),
+  SEARCH=Color.argb(215,255,255,255),TEXT=Color.rgb(0x11,0x13,0x18),
+  SUB=Color.rgb(0x6E,0x7B,0x8A),
+  ACCENT=Color.rgb(0x0A,0x84,0xFF),VIOLET=Color.rgb(0x7B,0x61,0xFF),
+  HAIR=Color.argb(22,0,0,0),GREEN=Color.rgb(0x0A,0xC2,0x5E),
+  ICON=Color.rgb(0x1C,0x1C,0x1E);
  TextView status,chatTitle,chatSub,pinnedView;
  EditText phone,code,password,msg,search;
  TelegramEngine engine=new PendingTdlibEngine();
@@ -51,16 +54,17 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
  Bitmap blurredBg;
  static void drawBg(Canvas c,int w,int h){
   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-  p.setShader(new LinearGradient(0,0,0,h,
-   new int[]{Color.rgb(0x10,0x1B,0x28),BG},null,Shader.TileMode.CLAMP));
+  p.setShader(new LinearGradient(0,0,w,h,
+   new int[]{Color.rgb(0xC9,0xE4,0xFF),Color.rgb(0xE9,0xE2,0xFF),
+             Color.rgb(0xFF,0xE3,0xEE)},null,Shader.TileMode.CLAMP));
   c.drawRect(0,0,w,h,p);
-  Object[][] blobs={{.12f,-.05f,.55f,Color.rgb(0x16,0x32,0x4A)},
-   {.95f,.02f,.5f,Color.rgb(0x23,0x2E,0x3B)},{.55f,1.08f,.6f,Color.rgb(0x12,0x2A,0x36)},
-   {.5f,.98f,.5f,Color.rgb(0x1D,0x3A,0x52)},{.08f,.92f,.42f,Color.rgb(0x1A,0x30,0x44)}};
+  Object[][] blobs={{.05f,-.02f,.6f,Color.rgb(0x5E,0xB8,0xFF)},
+   {.98f,.05f,.55f,Color.rgb(0xB9,0x8C,0xFF)},{.9f,.95f,.6f,Color.rgb(0xFF,0x9E,0xC7)},
+   {.08f,.98f,.55f,Color.rgb(0x6E,0xE3,0xD4)},{.5f,.45f,.5f,Color.rgb(0x8F,0xC9,0xFF)}};
   for(Object[] b:blobs){float cx=(float)b[0]*w,cy=(float)b[1]*h,r=(float)b[2]*Math.max(w,h);
    int col=(int)b[3];
    p.setShader(new RadialGradient(cx,cy,r,
-    new int[]{Color.argb(84,Color.red(col),Color.green(col),Color.blue(col)),
+    new int[]{Color.argb(92,Color.red(col),Color.green(col),Color.blue(col)),
               Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
    c.drawCircle(cx,cy,r,p);}
   p.setShader(null);
@@ -96,7 +100,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
   Path path=new Path();path.addRoundRect(new RectF(.5f,.5f,w-.5f,h-.5f),r,r,Path.Direction.CW);
   // ombra morbida a due strati
-  for(int i=0;i<2;i++){p.setColor(Color.argb(i==0?38:56,0,0,0));
+  for(int i=0;i<2;i++){p.setColor(Color.argb(i==0?26:40,70,90,140));
    c.save();c.translate(0,dp(2+i*2));c.drawPath(path,p);c.restore();}
   c.save();c.clipPath(path);
   int avgR=0x1B,avgG=0x28,avgB=0x36;
@@ -107,7 +111,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    float sy=blurredBg.getHeight()/(float)Math.max(1,rootView.getHeight());
    p.setFilterBitmap(true);
    // rifrazione a lente: bande inset con zoom crescente verso i bordi
-   float[] zooms={.012f,.03f,.055f,.09f};
+   float[] zooms={.02f,.05f,.09f,.15f};
    int[] insets={0,dp(3),dp(7),dp(12)};
    for(int i=0;i<zooms.length;i++){
     float zoom=zooms[i];int ins=Math.min(insets[i],Math.min(w,h)/4);
@@ -129,35 +133,36 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
     sr+=Color.red(col);sg+=Color.green(col);sb+=Color.blue(col);n++;}
    if(n>0){avgR=(int)(sr/n);avgG=(int)(sg/n);avgB=(int)(sb/n);}}
   int lum=(avgR*3+avgG*6+avgB)/10;
-  int alpha=Math.max(150,Math.min(196,158+(lum>44?-14:10)));
+  // vetro CHIARO trasparente Apple: bianco appena velato, si vede sotto
+  int alpha=Math.max(88,Math.min(138,150-lum/3));
   p.setShader(new LinearGradient(0,0,0,h,
-   new int[]{Color.argb(alpha,(0x23*3+avgR)/4,(0x2E*3+avgG)/4,(0x3B*3+avgB)/4),
-             Color.argb(Math.min(255,alpha+16),(0x14*3+avgR)/4,(0x1D*3+avgG)/4,(0x27*3+avgB)/4)},
+   new int[]{Color.argb(alpha,255,255,255),
+             Color.argb(Math.min(255,alpha+26),(255*3+avgR)/4,(255*3+avgG)/4,(255*3+avgB)/4)},
    null,Shader.TileMode.CLAMP));
   c.drawRect(0,0,w,h,p);
   // speculare diagonale + luce superiore
   p.setShader(new LinearGradient(0,0,w*.75f,h*.9f,
-   new int[]{Color.argb(30,255,255,255),Color.argb(7,255,255,255),Color.TRANSPARENT},
+   new int[]{Color.argb(105,255,255,255),Color.argb(28,255,255,255),Color.TRANSPARENT},
    new float[]{0f,.45f,1f},Shader.TileMode.CLAMP));
   c.drawRect(0,0,w,h,p);
   p.setShader(new LinearGradient(0,0,0,h*.34f,
-   new int[]{Color.argb(26,255,255,255),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
+   new int[]{Color.argb(95,255,255,255),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
   c.drawRect(0,0,w,h,p);
   // spessore: ombra interna in basso
   p.setShader(new LinearGradient(0,h*.72f,0,h,
-   new int[]{Color.TRANSPARENT,Color.argb(34,0,0,0)},null,Shader.TileMode.CLAMP));
+   new int[]{Color.TRANSPARENT,Color.argb(26,60,80,120)},null,Shader.TileMode.CLAMP));
   c.drawRect(0,0,w,h,p);p.setShader(null);c.restore();
-  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(.8f));
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1.1f));
   // dispersione appena visibile ai bordi
-  p.setColor(Color.argb(26,140,210,255));
+  p.setColor(Color.argb(85,120,210,255));
   Path p1=new Path();p1.addRoundRect(new RectF(.4f,.4f,w-1.2f,h-1.2f),r,r,Path.Direction.CW);
   c.drawPath(p1,p);
-  p.setColor(Color.argb(18,255,196,170));
+  p.setColor(Color.argb(65,255,170,200));
   Path p2=new Path();p2.addRoundRect(new RectF(1.2f,1.2f,w-.4f,h-.4f),r,r,Path.Direction.CW);
   c.drawPath(p2,p);
   p.setShader(new LinearGradient(0,0,w,h,
-   new int[]{Color.argb(72,255,255,255),Color.argb(26,255,255,255),
-             Color.argb(42,190,205,220)},null,Shader.TileMode.CLAMP));
+   new int[]{Color.argb(215,255,255,255),Color.argb(110,255,255,255),
+             Color.argb(92,255,255,255)},null,Shader.TileMode.CLAMP));
   c.drawPath(path,p);p.setShader(null);p.setStyle(Paint.Style.FILL);
  }
  class GlassPanel extends LinearLayout{
@@ -171,7 +176,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
   p.setColor(col);p.setStyle(Paint.Style.STROKE);
   p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
-  float u=s/dp(24);p.setStrokeWidth(1.8f*u);
+  float u=s/24f;p.setStrokeWidth(2.15f); // tratto in unita' griglia 24
   c.save();c.translate(cx-12*u,cy-12*u);c.scale(u,u);
   Path path=new Path();
   switch(name){
@@ -199,11 +204,11 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
     path.moveTo(8,17);path.lineTo(8,21);path.lineTo(13,17);c.drawPath(path,p);break;
    case "person":c.drawCircle(12,7,4,p);
     c.drawArc(new RectF(4,13,20,25),200,140,false,p);break;
-   case "gear":p.setStrokeWidth(2.4f*u);
+   case "gear":p.setStrokeWidth(2.7f);
     for(int i=0;i<8;i++){double a=i*Math.PI/4;
      c.drawLine((float)(12+7*Math.cos(a)),(float)(12+7*Math.sin(a)),
                 (float)(12+9.5*Math.cos(a)),(float)(12+9.5*Math.sin(a)),p);}
-    p.setStrokeWidth(1.8f*u);c.drawCircle(12,12,4,p);break;
+    p.setStrokeWidth(2.15f);c.drawCircle(12,12,4,p);break;
    case "archive":c.drawRoundRect(new RectF(3,5,21,10),1,1,p);
     c.drawLine(5,10,5,19,p);c.drawLine(19,10,19,19,p);c.drawLine(5,19,19,19,p);
     c.drawLine(12,12,12,17,p);c.drawLine(9,15,12,18,p);c.drawLine(15,15,12,18,p);break;
@@ -238,10 +243,13 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
     p.setShader(new LinearGradient(0,0,0,h/2f,
      new int[]{Color.argb(28,255,255,255),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
     c.drawCircle(w/2f,h/2f,w/2f-dp(1),p);}
-   else if(isPressed()||active){p.setColor(Color.argb(active?26:18,255,255,255));
-    c.drawCircle(w/2f,h/2f,w/2f-dp(1),p);}
-   icon(c,ic,w/2f,h/2f,dp(solid?20:22),
-    solid?Color.WHITE:(active?ACCENT:Color.rgb(0xC7,0xD3,0xDE)));
+   else{p.setColor(Color.argb(isPressed()||active?205:150,255,255,255));
+    c.drawCircle(w/2f,h/2f,w/2f-dp(1),p);
+    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
+    p.setColor(Color.argb(190,255,255,255));
+    c.drawCircle(w/2f,h/2f,w/2f-dp(1),p);p.setStyle(Paint.Style.FILL);}
+   icon(c,ic,w/2f,h/2f,dp(solid?24:27),
+    solid?Color.WHITE:(active?ACCENT:ICON));
   }
  }
  class Avatar extends View{
@@ -301,12 +309,16 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   LinearLayout p=new LinearLayout(this){protected void onDraw(Canvas c){
    Paint pt=new Paint(Paint.ANTI_ALIAS_FLAG);pt.setColor(SEARCH);
    c.drawRoundRect(new RectF(0,0,getWidth(),getHeight()),
+    getHeight()/2f,getHeight()/2f,pt);
+   pt.setStyle(Paint.Style.STROKE);pt.setStrokeWidth(dp(1));
+   pt.setColor(Color.argb(200,255,255,255));
+   c.drawRoundRect(new RectF(dp(.5f),dp(.5f),getWidth()-dp(.5f),getHeight()-dp(.5f)),
     getHeight()/2f,getHeight()/2f,pt);super.onDraw(c);}};
   p.setWillNotDraw(false);p.setOrientation(LinearLayout.HORIZONTAL);
   p.setGravity(Gravity.CENTER_VERTICAL);p.setPadding(dp(14),0,dp(14),0);
   if(ic!=null){View iv=new View(this){protected void onDraw(Canvas c){
-    icon(c,ic,getWidth()/2f,getHeight()/2f,dp(19),SUB);}};
-   p.addView(iv,lp(dp(22),dp(22)));}
+    icon(c,ic,getWidth()/2f,getHeight()/2f,dp(22),SUB);}};
+   p.addView(iv,lp(dp(26),dp(26)));}
   p.addView(detach(e),new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.MATCH_PARENT,1));
   return p;
  }
@@ -326,7 +338,8 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
  }
  protected void onCreate(Bundle b){
   super.onCreate(b);
-  getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
+  getWindow().setStatusBarColor(Color.rgb(0xD8,0xE6,0xF8));getWindow().setNavigationBarColor(BG);
+  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
   rootView=new FrameLayout(this);
   rootView.addView(new BgView(),new FrameLayout.LayoutParams(-1,-1));
   screenBox=new LinearLayout(this);screenBox.setOrientation(LinearLayout.VERTICAL);
@@ -350,7 +363,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   ScrollView sv=new ScrollView(this);
   LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(LinearLayout.VERTICAL);
   wrap.setGravity(Gravity.CENTER);wrap.setPadding(dp(20),dp(28),dp(20),dp(28));
-  GlassPanel card=new GlassPanel(20);card.setOrientation(LinearLayout.VERTICAL);
+  GlassPanel card=new GlassPanel(32);card.setOrientation(LinearLayout.VERTICAL);
   card.setPadding(dp(28),dp(30),dp(28),dp(24));
   card.addView(logoView(84));
   TextView title=tv("LinkLoopChat",27,TEXT,true);title.setGravity(Gravity.CENTER);
@@ -390,7 +403,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   screen="list";screenBox.removeAllViews();
   FrameLayout frame=new FrameLayout(this);
   LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
-  col.setBackgroundColor(Color.argb(242,0x17,0x21,0x2B));
+  col.setBackgroundColor(Color.argb(232,255,255,255));
   LinearLayout head=new LinearLayout(this);head.setOrientation(LinearLayout.VERTICAL);
   head.setPadding(dp(16),dp(14),dp(16),dp(10));
   LinearLayout titleRow=new LinearLayout(this);
@@ -398,19 +411,19 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   View tlogo=logoView(30);
   LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(dp(30),dp(30));
   tlp.setMargins(0,0,dp(8),0);titleRow.addView(tlogo,tlp);
-  titleRow.addView(tv("LinkLoopChat",22,TEXT,true),
+  titleRow.addView(tv("LinkLoopChat",26,TEXT,true),
    new LinearLayout.LayoutParams(0,-2,1));
   IconBtn dots=new IconBtn("dots");dots.setOnClickListener(v->settingsDialog());
-  titleRow.addView(dots,lp(dp(38),dp(38)));head.addView(titleRow);
-  head.addView(pillField(search,"search"),lpM(-1,dp(42),0,12,0,0));
+  titleRow.addView(dots,lp(dp(44),dp(44)));head.addView(titleRow);
+  head.addView(pillField(search,"search"),lpM(-1,dp(48),0,12,0,0));
   LinearLayout chips=new LinearLayout(this);chips.setOrientation(LinearLayout.HORIZONTAL);
   String[] folders={"Tutti","Personali","Gruppi","Canali"};
   for(int i=0;i<folders.length;i++){final boolean sel=i==0;
-   TextView ch=tv(folders[i],13,sel?Color.WHITE:SUB,sel);
+   TextView ch=tv(folders[i],13.5f,sel?Color.WHITE:ICON,sel);
    ch.setPadding(dp(13),dp(6),dp(13),dp(6));
    ch.setBackground(new android.graphics.drawable.Drawable(){
     public void draw(Canvas c){Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-     p.setColor(sel?SELECTED:SEARCH);
+     p.setColor(sel?ACCENT:Color.argb(190,255,255,255));
      c.drawRoundRect(new RectF(getBounds()),getBounds().height()/2f,
       getBounds().height()/2f,p);}
     public void setAlpha(int a){}public void setColorFilter(ColorFilter f){}
@@ -421,45 +434,44 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   col.addView(head);
   ScrollView sv=new ScrollView(this);
   chatRows=new LinearLayout(this);chatRows.setOrientation(LinearLayout.VERTICAL);
-  chatRows.setPadding(dp(6),dp(2),dp(6),dp(96));
+  chatRows.setPadding(dp(6),dp(2),dp(6),dp(104));
   sv.addView(chatRows);col.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
   frame.addView(col,new FrameLayout.LayoutParams(-1,-1));
   // FAB
   IconBtn fab=new IconBtn("pencil");fab.solid=true;
   fab.setOnClickListener(v->contactsDialog());
-  FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(dp(56),dp(56));
-  fp.gravity=Gravity.BOTTOM|Gravity.END;fp.setMargins(0,0,dp(16),dp(96));
+  FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(dp(62),dp(62));
+  fp.gravity=Gravity.BOTTOM|Gravity.END;fp.setMargins(0,0,dp(16),dp(104));
   frame.addView(fab,fp);
   frame.addView(tabBar(),tabParams());
   screenBox.addView(frame,new LinearLayout.LayoutParams(-1,-1));
   renderChats();
  }
  FrameLayout.LayoutParams tabParams(){
-  FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(-1,dp(64));
-  tp.gravity=Gravity.BOTTOM;tp.setMargins(dp(12),0,dp(12),dp(12));return tp;
+  FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(-1,dp(76));
+  tp.gravity=Gravity.BOTTOM;tp.setMargins(dp(14),0,dp(14),dp(14));return tp;
  }
  GlassPanel tabBar(){
-  GlassPanel bar=new GlassPanel(24);bar.setOrientation(LinearLayout.HORIZONTAL);
-  bar.setPadding(dp(8),dp(7),dp(8),dp(7));
+  GlassPanel bar=new GlassPanel(38);bar.setOrientation(LinearLayout.HORIZONTAL);
+  bar.setPadding(dp(8),dp(8),dp(8),dp(8));
   String[][] tabs={{"chat","Chat"},{"person","Contatti"},
    {"gear","Impostazioni"},{"person","Profilo"}};
   for(int i=0;i<tabs.length;i++){final int idx=i;
    View tab=new View(this){protected void onDraw(Canvas c){
     int w=getWidth(),h=getHeight();boolean sel=idx==0;
     Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-    if(sel){p.setColor(Color.argb(52,0x33,0x90,0xEC));
-     c.drawRoundRect(new RectF(dp(2),dp(1),w-dp(2),h-dp(1)),dp(24),dp(24),p);}
-    icon(c,tabs[idx][0],w/2f,dp(16),dp(23),
-     sel?ACCENT:Color.rgb(0xC7,0xD3,0xDE));
-    if(idx==0){p.setColor(ACCENT);
-     c.drawCircle(w/2f+dp(13),dp(9),dp(8.5f),p);
+    if(sel){p.setColor(Color.argb(70,0x0A,0x84,0xFF));
+     c.drawRoundRect(new RectF(dp(2),dp(1),w-dp(2),h-dp(1)),dp(30),dp(30),p);}
+    icon(c,tabs[idx][0],w/2f,dp(21),dp(30),sel?ACCENT:ICON);
+    if(idx==0){p.setColor(Color.rgb(0xFF,0x3B,0x30));
+     c.drawCircle(w/2f+dp(16),dp(11),dp(10),p);
      p.setColor(Color.WHITE);p.setTypeface(Typeface.DEFAULT_BOLD);
-     p.setTextSize(dp(10.5f));p.setTextAlign(Paint.Align.CENTER);
-     c.drawText("6",w/2f+dp(13),dp(9)-(p.descent()+p.ascent())/2,p);}
-    p.setColor(sel?ACCENT:Color.rgb(0xC7,0xD3,0xDE));
+     p.setTextSize(dp(12));p.setTextAlign(Paint.Align.CENTER);
+     c.drawText("6",w/2f+dp(16),dp(11)-(p.descent()+p.ascent())/2,p);}
+    p.setColor(sel?ACCENT:ICON);
     p.setTypeface(sel?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
-    p.setTextSize(dp(11));p.setTextAlign(Paint.Align.CENTER);
-    c.drawText(tabs[idx][1],w/2f,h-dp(4),p);}};
+    p.setTextSize(dp(12));p.setTextAlign(Paint.Align.CENTER);
+    c.drawText(tabs[idx][1],w/2f,h-dp(5),p);}};
    tab.setClickable(true);
    tab.setOnClickListener(v->{if(idx==1)contactsDialog();
     else if(idx==2)settingsDialog();else if(idx==3)profileDialog();});
@@ -492,11 +504,11 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
     Path ck=new Path();ck.moveTo(nx+dp(3.5f),dp(24.5f));
     ck.lineTo(nx+dp(6),dp(27));ck.lineTo(nx+dp(11),dp(20.5f));
     cv.drawPath(ck,p);p.setStyle(Paint.Style.FILL);nx+=dp(20);}
-   if(flag(c,'m'))icon(cv,"mute",nx+dp(8),dp(25),dp(16),SUB);
+   if(flag(c,'m'))icon(cv,"mute",nx+dp(9),dp(25),dp(18),SUB);
    p.setTypeface(Typeface.DEFAULT);p.setTextSize(dp(12));
    String time=c.length>3?c[3]:"";float tw=p.measureText(time);
    float rx=w-dp(12)-tw;
-   if(flag(c,'t'))icon(cv,"check",rx-dp(13),dp(25),dp(16),ACCENT);
+   if(flag(c,'t'))icon(cv,"check",rx-dp(14),dp(25),dp(18),ACCENT);
    p.setColor(SUB);cv.drawText(time,rx,dp(29),p);
    p.setTextSize(dp(14));
    String prev=c[2];float maxW=w-tx-dp(58);
@@ -507,13 +519,13 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    if(c.length>4&&!c[4].isEmpty()){
     p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(12));
     float bw=Math.max(dp(22),p.measureText(c[4])+dp(14));
-    p.setColor(flag(c,'m')?Color.rgb(0x3E,0x4C,0x5A):ACCENT);
+    p.setColor(flag(c,'m')?Color.rgb(0xB9,0xC2,0xCC):ACCENT);
     cv.drawRoundRect(new RectF(w-dp(12)-bw,dp(40),w-dp(12),dp(62)),
      dp(11),dp(11),p);
     p.setColor(Color.WHITE);p.setTextAlign(Paint.Align.CENTER);
     cv.drawText(c[4],w-dp(12)-bw/2,dp(51)-(p.descent()+p.ascent())/2,p);
     p.setTextAlign(Paint.Align.LEFT);
-   }else if(flag(c,'p'))icon(cv,"pin",w-dp(20),dp(51),dp(16),SUB);
+   }else if(flag(c,'p'))icon(cv,"pin",w-dp(21),dp(51),dp(18),SUB);
    p.setColor(HAIR);cv.drawRect(tx,h-dp(1),w-dp(12),h,p);
   }
  }
@@ -534,7 +546,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
   LinearLayout header=new LinearLayout(this){
    protected void onDraw(Canvas c){Paint p=new Paint();
-    p.setColor(Color.argb(242,0x17,0x21,0x2B));
+    p.setColor(Color.argb(225,255,255,255));
     c.drawRect(0,0,getWidth(),getHeight(),p);
     p.setColor(HAIR);c.drawRect(0,getHeight()-1,getWidth(),getHeight(),p);
     super.onDraw(c);}};
@@ -542,7 +554,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   header.setGravity(Gravity.CENTER_VERTICAL);
   header.setPadding(dp(6),dp(10),dp(8),dp(10));
   IconBtn back=new IconBtn("back");back.setOnClickListener(v->showChatList());
-  header.addView(back,lp(dp(40),dp(40)));
+  header.addView(back,lp(dp(44),dp(44)));
   headerAvatar=new Avatar(title,false);
   header.addView(headerAvatar,lp(dp(42),dp(42)));
   LinearLayout rt=new LinearLayout(this);rt.setOrientation(LinearLayout.VERTICAL);
@@ -553,12 +565,12 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   IconBtn call=new IconBtn("phone");call.setOnClickListener(v->profileDialog());
   IconBtn bs=new IconBtn("search");bs.setOnClickListener(v->searchDialog());
   IconBtn bp=new IconBtn("dots");bp.setOnClickListener(v->profileDialog());
-  header.addView(call,lp(dp(38),dp(38)));header.addView(bs,lp(dp(38),dp(38)));
-  header.addView(bp,lp(dp(38),dp(38)));
+  header.addView(call,lp(dp(44),dp(44)));header.addView(bs,lp(dp(44),dp(44)));
+  header.addView(bp,lp(dp(44),dp(44)));
   col.addView(header);
   LinearLayout pinBar=new LinearLayout(this){
    protected void onDraw(Canvas c){Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-    p.setColor(Color.argb(225,0x17,0x21,0x2B));
+    p.setColor(Color.argb(215,255,255,255));
     c.drawRect(0,0,getWidth(),getHeight(),p);
     p.setColor(ACCENT);
     c.drawRoundRect(new RectF(dp(16),dp(9),dp(19),getHeight()-dp(9)),dp(2),dp(2),p);
@@ -577,22 +589,22 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   // Composer in vetro
   LinearLayout compWrap=new LinearLayout(this);
   compWrap.setPadding(dp(12),dp(4),dp(12),dp(12));
-  GlassPanel composer=new GlassPanel(24);
+  GlassPanel composer=new GlassPanel(31);
   composer.setOrientation(LinearLayout.HORIZONTAL);
   composer.setGravity(Gravity.CENTER_VERTICAL);
   composer.setPadding(dp(6),dp(6),dp(6),dp(6));
   IconBtn emoji=new IconBtn("emoji");emoji.setOnClickListener(v->emojiDialog());
   IconBtn attach=new IconBtn("clip");attach.setOnClickListener(v->attachDialog());
-  composer.addView(emoji,lp(dp(40),dp(40)));
-  composer.addView(attach,lp(dp(40),dp(40)));
+  composer.addView(emoji,lp(dp(44),dp(44)));
+  composer.addView(attach,lp(dp(44),dp(44)));
   msg.setTextSize(15.5f);
-  composer.addView(detach(msg),new LinearLayout.LayoutParams(0,dp(40),1));
+  composer.addView(detach(msg),new LinearLayout.LayoutParams(0,dp(44),1));
   IconBtn mic=new IconBtn("mic");mic.setOnClickListener(v->voice(mic));
   IconBtn send=new IconBtn("send");send.solid=true;
   send.setOnClickListener(v->doSend());
-  composer.addView(mic,lp(dp(40),dp(40)));
-  composer.addView(send,lp(dp(40),dp(40)));
-  compWrap.addView(composer,new LinearLayout.LayoutParams(-1,dp(52)));
+  composer.addView(mic,lp(dp(44),dp(44)));
+  composer.addView(send,lp(dp(44),dp(44)));
+  compWrap.addView(composer,new LinearLayout.LayoutParams(-1,dp(62)));
   col.addView(compWrap);
   screenBox.addView(col,new LinearLayout.LayoutParams(-1,-1));
  }
@@ -602,14 +614,14 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   replyTo=null;msg.setText("");engine.sendMessage(current,t);
  }
  void addDatePill(){
-  TextView d=tv("Oggi",12.5f,Color.rgb(0xD6,0xE4,0xF0),true);
+  TextView d=tv("Oggi",12.5f,ICON,true);
   d.setPadding(dp(14),dp(5),dp(14),dp(5));
   d.setBackground(new android.graphics.drawable.Drawable(){
    public void draw(Canvas c){Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-    p.setColor(Color.argb(210,0x1C,0x2A,0x38));
+    p.setColor(Color.argb(185,255,255,255));
     c.drawRoundRect(new RectF(getBounds()),getBounds().height()/2f,
      getBounds().height()/2f,p);
-    p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb(36,255,255,255));
+    p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb(200,255,255,255));
     c.drawRoundRect(new RectF(getBounds()),getBounds().height()/2f,
      getBounds().height()/2f,p);}
    public void setAlpha(int a){}public void setColorFilter(ColorFilter f){}
@@ -635,10 +647,10 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
      path.quadTo(0,h,0,h-tail);path.lineTo(0,r);path.quadTo(0,0,r,0);}
     path.close();
     Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-    p.setColor(Color.argb(70,0,0,0));
+    p.setColor(Color.argb(36,70,90,140));
     c.save();c.translate(0,dp(2));c.drawPath(path,p);c.restore();
     p.setColor(mine?BUBBLE_OUT:BUBBLE_IN);c.drawPath(path,p);
-    p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb(26,255,255,255));
+    p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb(30,0,0,0));
     c.drawPath(path,p);super.onDraw(c);}};
   b.setWillNotDraw(false);b.setOrientation(LinearLayout.VERTICAL);
   b.setPadding(dp(13),dp(8),dp(13),dp(6));
@@ -648,10 +660,9 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   LinearLayout meta=new LinearLayout(this);
   meta.setOrientation(LinearLayout.HORIZONTAL);meta.setGravity(Gravity.END);
   meta.addView(tv(mine?"14:22":"14:21",11,
-   mine?Color.rgb(0xA9,0xC6,0xDE):SUB,false));
+   mine?Color.rgb(0x5A,0x8A,0x4A):SUB,false));
   if(mine){View ck=new View(this){protected void onDraw(Canvas c){
-    icon(c,"check",getWidth()/2f,getHeight()/2f,dp(15),
-     Color.rgb(0x7F,0xC8,0xF5));}};
+    icon(c,"check",getWidth()/2f,getHeight()/2f,dp(17),ACCENT);}};
    meta.addView(ck,lp(dp(18),dp(15)));}
   b.addView(meta);
   b.setOnLongClickListener(v->{bubbleDialog(clean);return true;});
