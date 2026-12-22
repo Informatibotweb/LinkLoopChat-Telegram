@@ -26,9 +26,10 @@ public final class PendingTdlibEngine implements TelegramEngine {
  private void savedMessages(){
   l.onMessages("saved",Arrays.asList(
    "Benvenuto in LinkLoopChat",
-   "Questa è l'anteprima dell'interfaccia in Liquid Glass",
-   "Login con numero e codice già predisposto secondo gli stati TDLib",
-   "Nessuna credenziale è inclusa nell'app"));
+   "Allega da Nexiquar Drive, foto, video, documenti e audio",
+   "Vocali · posizione · sondaggi · sticker e GIF",
+   "Tasto destro su un messaggio: reazioni, rispondi, modifica, fissa",
+   "Login Telegram predisposto per TDLib · nessuna credenziale inclusa"));
  }
  public void openChat(String id){
   if(id.equals("nexiquar"))l.onMessages(id,Arrays.asList(
