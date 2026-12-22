@@ -21,7 +21,7 @@ public final class PendingTdlibEngine implements TelegramEngine {
   c.add(new String[]{"archived","Chat archiviate","LinkLoopChat News: nuova interfaccia","14:28","3"});
   c.add(new String[]{"saved","Messaggi salvati","Allega da Nexiquar Drive, foto, video…","14:22",""});
   c.add(new String[]{"nexiquar","Nexiquar","Client Telegram non ufficiale Nexiquar","14:14","6"});
-  c.add(new String[]{"news","LinkLoopChat News","Grafica ufficiale Telegram, Liquid Glass","13:46",""});
+  c.add(new String[]{"news","LinkLoopChat News","Liquid Glass Nexiquar Store, layout Telegram","13:46",""});
   c.add(new String[]{"support","LinkLoopChat Supporto","Come funziona l'accesso con numero e codice","13:36",""});
   l.onChats(c);savedMessages();
  }
@@ -38,7 +38,7 @@ public final class PendingTdlibEngine implements TelegramEngine {
    "LinkLoopChat è il client Telegram non ufficiale di Nexiquar",
    "Appena Telegram sblocca la creazione dell'app, colleghiamo TDLib e arrivano le chat vere"));
   else if(id.equals("news"))l.onMessages(id,Arrays.asList(
-   "Novità: grafica del Telegram ufficiale con Liquid Glass",
+   "Novità: Liquid Glass del Nexiquar Store",
    "Android, Linux e Windows con la stessa grafica"));
   else savedMessages();
  }
