@@ -4,22 +4,25 @@ import java.awt.geom.*;import java.awt.image.BufferedImage;import java.io.*;impo
 import javax.imageio.ImageIO;
 
 /** LinkLoopChat desktop (Linux/Windows) — client Telegram non ufficiale Nexiquar.
- *  Grafica del Telegram ufficiale (tema darkblue del codice libero Android,
- *  GPLv2, DrKLO/Telegram) con la nuova interfaccia Liquid Glass: barre e
- *  composer in vetro scuro sfocato con rim light, come nello screenshot.
+ *  Layout del Telegram ufficiale dello screenshot (titolo + menu, ricerca
+ *  "Cerca chat" a pillola, Chat archiviate, righe chat avatar/ora/badge,
+ *  pulsante + e barra inferiore flottante Chat/Contatti/Impostazioni/Profilo)
+ *  con la grafica Liquid Glass del Nexiquar Store: aurora scura dietro tutto,
+ *  pannelli che campionano il backdrop sfocato, rifrazione, tinta vetro,
+ *  riflesso speculare, rim light ciano/bianco/viola, ombre morbide.
  *  Accesso solo numero + codice: api_id/api_hash sono integrati nell'app da
  *  Nexiquar (AppCredentials, iniettati in build dopo lo sblocco Telegram),
  *  l'utente non va mai su my.telegram.org. Motore TDLib via TelegramEngine. */
 public class Main implements TelegramEngine.Listener{
  // Palette ufficiale Telegram darkblue (night/darkblue .attheme, GPLv2)
- static final Color BG=new Color(0x17,0x21,0x2B),PANEL=new Color(0x1D,0x27,0x33),
-   BAR=new Color(0x24,0x2D,0x39),SEARCH=new Color(0x24,0x2F,0x3D),
-   TEXT=new Color(0xF5,0xF5,0xF5),SUB=new Color(0x7D,0x8B,0x99),
+ static final Color BG=new Color(0x0B,0x12,0x26),PANEL=new Color(0x1B,0x2A,0x4A),
+   BAR=new Color(0x1E,0x2E,0x52),SEARCH=new Color(0x22,0x33,0x59),
+   TEXT=Color.WHITE,SUB=new Color(0xB9,0xC6,0xDE),
    BLUE=new Color(0x2A,0xAB,0xEE),UNREAD=new Color(0x64,0xB5,0xEF),
-   BUBBLE_IN=new Color(0x23,0x2E,0x3B),BUBBLE_OUT=new Color(0x3E,0x61,0x8A),
-   SELECTED=new Color(0x2B,0x52,0x78),HOVER=new Color(0x20,0x2B,0x36);
+   BUBBLE_IN=new Color(0x24,0x36,0x5E),BUBBLE_OUT=new Color(0x1E,0x6F,0xD6),
+   SELECTED=new Color(0x1E,0x6F,0xD6),HOVER=new Color(0x24,0x36,0x5E);
  JFrame f=new JFrame("LinkLoopChat");
- JPanel root=new JPanel(new BorderLayout());
+ JPanel root=new AuroraPanel(new BorderLayout());
  CardLayout cards=new CardLayout();JPanel screens=new JPanel(cards);
  JLabel status=new JLabel(" "),chatTitle=new JLabel("Messaggi salvati"),
    chatSub=new JLabel("Anteprima LinkLoopChat"),pinned=new JLabel("Nessun messaggio fissato");
@@ -31,7 +34,59 @@ public class Main implements TelegramEngine.Listener{
  java.util.List<String[]> chatData=new ArrayList<>();
  String current="saved";TelegramEngine engine=new PendingTdlibEngine();
 
- /** Vetro scuro Liquid Glass: gradiente traslucido, speculare, rim light. */
+ // ===== VERO LIQUID GLASS DEL NEXIQUAR STORE (aurora scura) =====
+ static BufferedImage auroraImg,blurredAurora;static int auroraW,auroraH;
+ static void drawAurora(Graphics2D g,int w,int h){
+   g.setPaint(new LinearGradientPaint(0,0,w,h,new float[]{0f,.38f,.72f,1f},
+     new Color[]{new Color(0x16,0x1B,0x3D),new Color(0x0B,0x1E,0x3A),
+       new Color(0x24,0x14,0x3D),new Color(0x0A,0x24,0x2E)}));
+   g.fillRect(0,0,w,h);
+   Object[][] blobs={{.05f,.02f,.62f,new Color(0x5B,0x3D,0xFF)},{.98f,.06f,.55f,new Color(0x00,0x9E,0xFF)},
+     {.92f,.46f,.58f,new Color(0xC2,0x2E,0x8F)},{.02f,.60f,.55f,new Color(0x00,0xA8,0x7A)},
+     {.45f,.98f,.65f,new Color(0xB8,0x5A,0x1E)},{.55f,.28f,.42f,new Color(0x2E,0x5C,0xFF)}};
+   for(Object[] b:blobs){
+     float cx=(float)b[0]*w,cy=(float)b[1]*h,r=(float)b[2]*Math.max(w,h);Color col=(Color)b[3];
+     g.setPaint(new RadialGradientPaint(cx,cy,r,new float[]{0f,.55f,1f},
+       new Color[]{new Color(col.getRed(),col.getGreen(),col.getBlue(),175),
+         new Color(col.getRed(),col.getGreen(),col.getBlue(),110),new Color(0,0,0,0)}));
+     g.fillOval((int)(cx-r),(int)(cy-r),(int)(2*r),(int)(2*r));
+   }
+ }
+ static void ensureAurora(int w,int h){
+   if(w<=0||h<=0||(w==auroraW&&h==auroraH&&auroraImg!=null))return;
+   auroraW=w;auroraH=h;
+   auroraImg=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
+   Graphics2D g=auroraImg.createGraphics();drawAurora(g,w,h);g.dispose();
+   int sw=Math.max(1,w/4),sh=Math.max(1,h/4);
+   BufferedImage small=new BufferedImage(sw,sh,BufferedImage.TYPE_INT_ARGB);
+   Graphics2D sg=small.createGraphics();
+   sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+   sg.drawImage(auroraImg,0,0,sw,sh,null);sg.dispose();
+   // box blur due passaggi, come nello Store Android
+   for(int pass=0;pass<2;pass++){
+     BufferedImage out=new BufferedImage(sw,sh,BufferedImage.TYPE_INT_ARGB);
+     for(int y=0;y<sh;y++)for(int x=0;x<sw;x++){
+       long a=0,r=0,gg=0,b=0;int n=0;
+       for(int k=-5;k<=5;k++){
+         int xx=pass==0?Math.min(sw-1,Math.max(0,x+k)):x;
+         int yy=pass==0?y:Math.min(sh-1,Math.max(0,y+k));
+         int col=small.getRGB(xx,yy);a+=(col>>>24)&255;r+=(col>>16)&255;gg+=(col>>8)&255;b+=col&255;n++;
+       }
+       out.setRGB(x,y,((int)(a/n)<<24)|((int)(r/n)<<16)|((int)(gg/n)<<8)|(int)(b/n));
+     }
+     small=out;
+   }
+   blurredAurora=small;
+ }
+ static class AuroraPanel extends JPanel{
+   AuroraPanel(LayoutManager lm){super(lm);setOpaque(false);}
+   protected void paintComponent(Graphics g){
+     ensureAurora(getWidth(),getHeight());
+     if(auroraImg!=null)g.drawImage(auroraImg,0,0,null);
+     super.paintComponent(g);
+   }
+ }
+ /** Vetro Liquid Glass Store: backdrop sfocato campionato, rifrazione, speculare, rim. */
  static class GlassPanel extends JPanel{
    final int radius;Color base;boolean selected=false;
    GlassPanel(LayoutManager lm,int radius,Color base){super(lm);this.radius=radius;this.base=base;setOpaque(false);}
@@ -44,21 +99,38 @@ public class Main implements TelegramEngine.Listener{
      g2.fill(new RoundRectangle2D.Float(2,4,w-4,h-4,radius*2,radius*2));
      Shape clip=new RoundRectangle2D.Float(1,1,w-2,h-2,radius*2,radius*2);
      g2.clip(clip);
-     Color top=new Color(base.getRed(),base.getGreen(),base.getBlue(),215);
+     // backdrop vero: aurora sfocata campionata dietro il pannello, rifratta
+     try{
+       Component topC=SwingUtilities.getRoot(this);
+       ensureAurora(topC.getWidth(),topC.getHeight());
+       if(blurredAurora!=null){
+         Point loc=SwingUtilities.convertPoint(this,0,0,topC);
+         int bw=blurredAurora.getWidth(),bh=blurredAurora.getHeight();
+         double sx=bw/(double)Math.max(1,topC.getWidth()),sy=bh/(double)Math.max(1,topC.getHeight());
+         float zoom=.055f;
+         int x0=Math.max(0,(int)((loc.x+w*zoom)*sx)),y0=Math.max(0,(int)((loc.y+h*zoom)*sy));
+         int x1=Math.min(bw,(int)((loc.x+w*(1-zoom))*sx)),y1=Math.min(bh,(int)((loc.y+h*(1-zoom))*sy));
+         if(x1>x0&&y1>y0){
+           g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+           g2.drawImage(blurredAurora,0,0,w,h,x0,y0,x1,y1,null);
+         }
+       }
+     }catch(Exception ignored){}
+     Color top=new Color(base.getRed(),base.getGreen(),base.getBlue(),165);
      Color bot=new Color(Math.max(0,base.getRed()-14),Math.max(0,base.getGreen()-14),
-       Math.max(0,base.getBlue()-14),225);
+       Math.max(0,base.getBlue()-14),185);
      g2.setPaint(new GradientPaint(0,0,top,0,h,bot));g2.fillRect(0,0,w,h);
-     g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,44),0,(int)(h*.55),
+     g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,120),0,(int)(h*.55),
        new Color(255,255,255,0)));
      g2.fillRect(0,0,w,h);
      g2.setPaint(new LinearGradientPaint(0,0,w,h,new float[]{0f,.5f,1f},
-       new Color[]{new Color(120,200,255,34),new Color(255,255,255,0),new Color(150,140,255,26)}));
+       new Color[]{new Color(255,255,255,46),new Color(255,255,255,0),new Color(180,220,255,30)}));
      g2.fillRect(0,0,w,h);g2.dispose();
      Graphics2D g3=(Graphics2D)g.create();
      g3.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
      g3.setStroke(new BasicStroke(1.1f));
      g3.setPaint(new LinearGradientPaint(0,0,w,h,new float[]{0f,.5f,1f},
-       new Color[]{new Color(170,220,255,150),new Color(255,255,255,70),new Color(190,180,255,110)}));
+       new Color[]{new Color(190,240,255,235),new Color(255,255,255,200),new Color(205,180,255,170)}));
      g3.draw(new RoundRectangle2D.Float(1.4f,1.4f,w-2.8f,h-2.8f,radius*2,radius*2));
      g3.dispose();super.paintComponent(g);
    }
@@ -78,10 +150,10 @@ public class Main implements TelegramEngine.Listener{
      g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
      int w=getWidth(),h=getHeight();
      g2.clip(new RoundRectangle2D.Float(1,1,w-2,h-2,h,h));
-     Color top=solid?new Color(0x37,0xA8,0xE8,242):new Color(0x2A,0x38,0x48,205);
-     Color bot=solid?new Color(0x1B,0x7F,0xC4,242):new Color(0x1E,0x2A,0x38,220);
+     Color top=solid?new Color(0x2E,0x9B,0xFF,240):new Color(0x2A,0x3E,0x66,120);
+     Color bot=solid?new Color(0x00,0x5F,0xD6,240):new Color(0x1E,0x2E,0x52,150);
      g2.setPaint(new GradientPaint(0,0,top,0,h,bot));g2.fillRect(0,0,w,h);
-     g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,solid?70:44),0,(int)(h*.6),
+     g2.setPaint(new GradientPaint(0,0,new Color(255,255,255,solid?90:120),0,(int)(h*.6),
        new Color(255,255,255,0)));
      g2.fillRect(0,0,w,h);g2.dispose();
      Graphics2D g3=(Graphics2D)g.create();
@@ -161,7 +233,7 @@ public class Main implements TelegramEngine.Listener{
  Main(boolean demo,String shot){
    f.setDefaultCloseOperation(3);f.setSize(1120,720);
    f.setMinimumSize(new Dimension(900,580));f.setLocationRelativeTo(null);
-   root.setBackground(BG);screens.setOpaque(false);
+   screens.setOpaque(false);
    screens.add(loginScreen(),"login");screens.add(chatScreen(),"chat");
    search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){
      public void insertUpdate(javax.swing.event.DocumentEvent e){renderChats();}
@@ -183,7 +255,7 @@ public class Main implements TelegramEngine.Listener{
    }
  }
  JPanel loginScreen(){
-   JPanel wrap=new JPanel(new GridBagLayout());wrap.setBackground(BG);
+   JPanel wrap=new JPanel(new GridBagLayout());wrap.setOpaque(false);
    GlassPanel card=new GlassPanel(28,PANEL);
    card.setLayout(new BoxLayout(card,BoxLayout.Y_AXIS));
    card.setBorder(new EmptyBorder(26,34,22,34));
@@ -223,39 +295,45 @@ public class Main implements TelegramEngine.Listener{
    }
  }
  JPanel chatScreen(){
-   JPanel p=new JPanel(new BorderLayout());p.setBackground(BG);
+   JPanel p=new JPanel(new BorderLayout());p.setOpaque(false);
    // Lista chat (Telegram Desktop)
-   JPanel left=new JPanel(new BorderLayout(0,8));left.setBackground(PANEL);
+   JPanel left=new JPanel(new BorderLayout(0,8));left.setOpaque(false);
    left.setBorder(new EmptyBorder(12,10,10,10));
-   left.setPreferredSize(new Dimension(340,600));
-   JPanel lh=new JPanel(new BorderLayout(10,0));lh.setOpaque(false);
-   GlassButton menu=new GlassButton("☰",false);
-   menu.addActionListener(e->settingsDialog());
-   lh.add(menu,BorderLayout.WEST);
-   lh.add(fieldBox(field(search,"Cerca chat")));
+   left.setPreferredSize(new Dimension(372,600));
+   JPanel lh=new JPanel();lh.setOpaque(false);
+   lh.setLayout(new BoxLayout(lh,BoxLayout.Y_AXIS));
+   JPanel titleRow=new JPanel(new BorderLayout());titleRow.setOpaque(false);
+   titleRow.add(lbl("LinkLoopChat",24f,TEXT,true));
+   GlassButton dots=new GlassButton("⋮",false);
+   dots.addActionListener(e->settingsDialog());
+   titleRow.add(dots,BorderLayout.EAST);lh.add(titleRow);
+   lh.add(Box.createVerticalStrut(8));
+   GlassPanel searchBox=fieldBox(field(search,"🔍   Cerca chat"));
+   searchBox.setMaximumSize(new Dimension(400,48));lh.add(searchBox);
    left.add(lh,BorderLayout.NORTH);
    chatRows.setOpaque(false);chatRows.setLayout(new BoxLayout(chatRows,BoxLayout.Y_AXIS));
    JScrollPane cs=new JScrollPane(chatRows);cs.setOpaque(false);
    cs.getViewport().setOpaque(false);cs.setBorder(null);
    cs.getVerticalScrollBar().setUnitIncrement(16);cs.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
    left.add(cs);
-   JPanel lb=new JPanel(new GridLayout(1,4,6,0));lb.setOpaque(false);
+   GlassPanel lb=new GlassPanel(new GridLayout(1,4,6,0),30,BAR);
+   lb.setBorder(new EmptyBorder(6,8,6,8));
    String[] tabs={"Chat","Contatti","Impostazioni","Profilo"};
    for(String t:tabs){
-     GlassButton b=new GlassButton(t,t.equals("Chat"));
-     b.setFont(b.getFont().deriveFont(Font.BOLD,10.5f));
+     GlassButton b=new GlassButton(t,t.endsWith("Chat"));
+     b.setFont(b.getFont().deriveFont(Font.BOLD,10f));
      b.setBorder(new EmptyBorder(8,4,8,4));
-     b.addActionListener(e->{if(t.equals("Profilo"))profileDialog();
-       else if(t.equals("Impostazioni"))settingsDialog();
-       else if(t.equals("Contatti"))contactsDialog();});
+     b.addActionListener(e->{if(t.endsWith("Profilo"))profileDialog();
+       else if(t.endsWith("Impostazioni"))settingsDialog();
+       else if(t.endsWith("Contatti"))contactsDialog();});
      lb.add(b);
    }
    left.add(lb,BorderLayout.SOUTH);
    p.add(left,BorderLayout.WEST);
    // Conversazione
-   JPanel right=new JPanel(new BorderLayout(0,8));right.setBackground(BG);
-   right.setBorder(new EmptyBorder(0,0,10,10));
-   GlassPanel header=new GlassPanel(new BorderLayout(10,0),0,BAR);
+   JPanel right=new JPanel(new BorderLayout(0,8));right.setOpaque(false);
+   right.setBorder(new EmptyBorder(10,0,10,10));
+   GlassPanel header=new GlassPanel(new BorderLayout(10,0),26,BAR);
    header.setBorder(new EmptyBorder(8,14,8,14));
    header.add(new Avatar("Messaggi salvati",44),BorderLayout.WEST);
    JPanel rt=new JPanel();rt.setOpaque(false);
@@ -409,7 +487,7 @@ public class Main implements TelegramEngine.Listener{
  }
  void settingsDialog(){
    String[] opts={"Notifiche: attive","Privacy e sicurezza",
-     "Aspetto: Telegram ufficiale + Liquid Glass","Lingua: Italiano",
+     "Aspetto: Liquid Glass Nexiquar Store","Lingua: Italiano",
      "Archiviazione e dati","Account e accesso"};
    int c=JOptionPane.showOptionDialog(f,"Impostazioni LinkLoopChat","Impostazioni",
      0,JOptionPane.PLAIN_MESSAGE,null,opts,opts[2]);
@@ -421,11 +499,10 @@ public class Main implements TelegramEngine.Listener{
    for(String[] c:chatData){
      if(!q.isEmpty()&&!(c[1]+" "+c[2]).toLowerCase().contains(q))continue;
      boolean sel=c[0].equals(current);
-     JPanel row=new JPanel(new BorderLayout(10,0));
-     row.setBackground(sel?SELECTED:PANEL);
-     row.setBorder(new EmptyBorder(8,10,8,10));
-     row.setMaximumSize(new Dimension(330,72));
-     row.add(new Avatar(c[1],52),BorderLayout.WEST);
+     GlassPanel row=new GlassPanel(new BorderLayout(10,0),24,sel?SELECTED:PANEL);
+     row.setBorder(new EmptyBorder(10,12,10,12));
+     row.setMaximumSize(new Dimension(350,78));
+     row.add(new Avatar(c[0].equals("archived")?"Chat archiviate":c[1],56),BorderLayout.WEST);
      JPanel t=new JPanel();t.setOpaque(false);
      t.setLayout(new BoxLayout(t,BoxLayout.Y_AXIS));
      JPanel top=new JPanel(new BorderLayout());top.setOpaque(false);
@@ -434,7 +511,7 @@ public class Main implements TelegramEngine.Listener{
        top.add(lbl(c[3],11.5f,sel?TEXT:SUB,false),BorderLayout.EAST);
      t.add(top);t.add(Box.createVerticalStrut(3));
      JPanel bot=new JPanel(new BorderLayout());bot.setOpaque(false);
-     String prev=c[2].length()>34?c[2].substring(0,34)+"…":c[2];
+     String prev=c[2].length()>30?c[2].substring(0,30)+"…":c[2];
      bot.add(lbl(prev,13f,sel?new Color(0xD6,0xE4,0xF0):SUB,false));
      if(c.length>4&&!c[4].isEmpty()){
        JLabel badge=new JLabel(c[4],SwingConstants.CENTER);
@@ -450,10 +527,10 @@ public class Main implements TelegramEngine.Listener{
          current=c[0];chatTitle.setText(c[1]);chatSub.setText(c[2]);
          renderChats();engine.openChat(c[0]);
        }
-       public void mouseEntered(MouseEvent e){if(!sel)row.setBackground(HOVER);}
-       public void mouseExited(MouseEvent e){if(!sel)row.setBackground(PANEL);}
+       public void mouseEntered(MouseEvent e){if(!sel){row.base=HOVER;row.repaint();}}
+       public void mouseExited(MouseEvent e){if(!sel){row.base=PANEL;row.repaint();}}
      });
-     chatRows.add(row);
+     chatRows.add(row);chatRows.add(Box.createVerticalStrut(8));
    }
    chatRows.revalidate();chatRows.repaint();
  }
