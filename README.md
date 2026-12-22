@@ -2,9 +2,13 @@
 
 Client Telegram **non ufficiale** Nexiquar per Android, Linux e Windows.
 
-Versione provvisoria 0.7.0: Liquid Glass serio e professionale, non giocattoloso: tinta grafite
-opaca, blur forte, rifrazione minima, rim neutro sottile, speculare
-appena visibile, raggi ridotti, sfondo blu ardesia desaturato.
+Versione provvisoria 0.8.0: logo LinkLoopChat fatto con Liquid Composer
+(`assets/logo.png`, icona adattiva in safe zone, logo vero nella card login
+e accanto al titolo) e Liquid Glass serio migliorato secondo i principi di
+liquidglassdesign.com: rifrazione a lente sui bordi (bande inset con zoom
+crescente), tinta grafite adattiva al colore/luminanza del backdrop,
+speculare diagonale, dispersione appena visibile sul rim, ombra a due
+strati e spessore interno. Niente arcobaleno, niente giocattolo.
 Specifica in `DESIGN.md`.
 Layout del Telegram ufficiale nuovo — lista chat piatta con avatar
 online/verificato/muto/spunte/badge a pillola, ricerca "Cerca chat", chip
