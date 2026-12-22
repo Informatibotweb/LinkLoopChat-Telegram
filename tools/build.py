@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import os,pathlib,shutil,subprocess,zipfile,tarfile,hashlib
 from PIL import Image,ImageFilter
-ROOT=pathlib.Path(__file__).resolve().parent.parent;WS=ROOT.parent;OUT=WS/'your_files'/'linkloopchat-telegram';BUILD=ROOT/'build';VERSION='0.7.0'
+ROOT=pathlib.Path(__file__).resolve().parent.parent;WS=ROOT.parent;OUT=WS/'your_files'/'linkloopchat-telegram';BUILD=ROOT/'build';VERSION='0.8.0'
 JDK=pathlib.Path.home()/'tools'/'jdk17'/'bin';SDK=pathlib.Path.home()/'tools'/'android-sdk';BT=SDK/'build-tools'/'35.0.0';AJ=SDK/'platforms'/'android-35'/'android.jar'
 def run(c):print('+',' '.join(map(str,c)));subprocess.run([str(x) for x in c],check=True,env={**os.environ,'JAVA_HOME':str(JDK.parent),'PATH':str(JDK)+os.pathsep+os.environ.get('PATH','')})
 def jre(n):b=WS/'nexiquar-drive-app'/'build'/'jre'/n;return [p for p in b.iterdir() if p.is_dir()][0]
@@ -15,9 +15,9 @@ if api_id!='0' and api_hash:
  cred.write_text('package app.nexiquar.linkloopchat;\npublic final class AppCredentials{public static final int API_ID='+api_id+';public static final String API_HASH="'+api_hash+'";public static boolean embedded(){return API_ID>0&&API_HASH.length()>=16;}private AppCredentials(){}}\n')
  print('Credenziali LinkLoopChat integrate in build (valori non mostrati)')
 cls=BUILD/'classes';cls.mkdir();run([JDK/'javac','-encoding','UTF-8','-d',cls,ROOT/'core'/'TelegramEngine.java',ROOT/'core'/'PendingTdlibEngine.java',cred,ROOT/'desktop'/'Main.java'])
-jar=BUILD/'linkloopchat.jar';mf=BUILD/'MANIFEST.MF';mf.write_text('Main-Class: app.nexiquar.linkloopchat.Main\n');run([JDK/'jar','--create','--file',jar,'--manifest',mf,'-C',cls,'.'])
+shutil.copy(ROOT/'assets'/'logo.png',cls/'logo.png');jar=BUILD/'linkloopchat.jar';mf=BUILD/'MANIFEST.MF';mf.write_text('Main-Class: app.nexiquar.linkloopchat.Main\n');run([JDK/'jar','--create','--file',jar,'--manifest',mf,'-C',cls,'.'])
 # Linux tar + deb
-stage=BUILD/'linux'/'LinkLoopChat';stage.mkdir(parents=True);shutil.copytree(jre('linux-x64'),stage/'runtime',symlinks=True);shutil.copy(jar,stage/'linkloopchat.jar');shutil.copy(ROOT/'assets'/'icon.png',stage/'icon.png');shutil.copy(ROOT/'LICENSE',stage/'LICENSE');shutil.copy(ROOT/'NOTICE.md',stage/'NOTICE.md')
+stage=BUILD/'linux'/'LinkLoopChat';stage.mkdir(parents=True);shutil.copytree(jre('linux-x64'),stage/'runtime',symlinks=True);shutil.copy(jar,stage/'linkloopchat.jar');shutil.copy(ROOT/'assets'/'icon.png',stage/'icon.png');shutil.copy(ROOT/'assets'/'logo.png',stage/'logo.png');shutil.copy(ROOT/'LICENSE',stage/'LICENSE');shutil.copy(ROOT/'NOTICE.md',stage/'NOTICE.md')
 sh=stage/'linkloopchat';sh.write_text('#!/bin/sh\nDIR="$(CDPATH= cd -- "$(dirname -- "$(readlink -f "$0")")" && pwd)"\nexec "$DIR/runtime/bin/java" -jar "$DIR/linkloopchat.jar" "$@"\n');sh.chmod(0o755)
 (stage/'linkloopchat.desktop').write_text('[Desktop Entry]\nType=Application\nName=LinkLoopChat\nComment=Client Telegram non ufficiale Nexiquar\nExec=/opt/linkloopchat/linkloopchat\nIcon=linkloopchat\nTerminal=false\nCategories=Network;Chat;\n')
 with tarfile.open(OUT/f'LinkLoopChat-{VERSION}-Linux-x64.tar.gz','w:gz') as t:t.add(stage,arcname='LinkLoopChat')
@@ -29,7 +29,7 @@ for p in deb.rglob('*'):
  if not p.is_symlink():p.chmod(0o755 if p.is_dir() or os.access(p,os.X_OK) else 0o644)
 run(['dpkg-deb','--build','--root-owner-group',deb,OUT/f'LinkLoopChat-{VERSION}-Linux-x64.deb'])
 # Windows
-wst=BUILD/'windows'/'LinkLoopChat';wst.mkdir(parents=True);shutil.copytree(jre('windows-x64'),wst/'runtime',symlinks=True);shutil.copy(jar,wst/'linkloopchat.jar');shutil.copy(ROOT/'assets'/'icon.png',wst/'icon.png');shutil.copy(ROOT/'LICENSE',wst/'LICENSE');shutil.copy(ROOT/'NOTICE.md',wst/'NOTICE.md')
+wst=BUILD/'windows'/'LinkLoopChat';wst.mkdir(parents=True);shutil.copytree(jre('windows-x64'),wst/'runtime',symlinks=True);shutil.copy(jar,wst/'linkloopchat.jar');shutil.copy(ROOT/'assets'/'icon.png',wst/'icon.png');shutil.copy(ROOT/'assets'/'logo.png',wst/'logo.png');shutil.copy(ROOT/'LICENSE',wst/'LICENSE');shutil.copy(ROOT/'NOTICE.md',wst/'NOTICE.md')
 (wst/'LinkLoopChat.bat').write_text('@echo off\r\nstart "" "%~dp0runtime\\bin\\javaw.exe" -jar "%~dp0linkloopchat.jar"\r\n')
 (wst/'LEGGIMI.txt').write_text('LinkLoopChat per Windows\r\nDoppio clic LinkLoopChat.bat. Runtime incluso, nessuna credenziale Telegram inclusa.\r\n')
 with zipfile.ZipFile(OUT/f'LinkLoopChat-{VERSION}-Windows-x64.zip','w',zipfile.ZIP_DEFLATED) as z:
@@ -44,6 +44,7 @@ for nm,px in {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}.items()
  bg=logo.resize((int(canvas*1.25),)*2).filter(ImageFilter.GaussianBlur(canvas*0.06));bg=bg.crop(((bg.width-canvas)//2,(bg.height-canvas)//2,(bg.width+canvas)//2,(bg.height+canvas)//2))
  fg=Image.new('RGBA',(canvas,canvas),(0,0,0,0));art=logo.resize((int(canvas*.64),)*2);fg.alpha_composite(art,((canvas-art.width)//2,(canvas-art.height)//2))
  bg.save(d/'ic_launcher_background.png');fg.save(d/'ic_launcher_foreground.png');logo.resize((px,px)).save(d/'ic_launcher.png');logo.resize((px,px)).save(d/'ic_launcher_round.png')
+dr=res/'drawable-nodpi';dr.mkdir(parents=True);Image.open(ROOT/'assets'/'logo.png').convert('RGBA').resize((512,512)).save(dr/'logo.png')
 anyd=res/'mipmap-anydpi-v26';anyd.mkdir(parents=True);xml='<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@mipmap/ic_launcher_background"/><foreground android:drawable="@mipmap/ic_launcher_foreground"/></adaptive-icon>\n'
 (anyd/'ic_launcher.xml').write_text(xml);(anyd/'ic_launcher_round.xml').write_text(xml)
 manifest=out/'AndroidManifest.xml';manifest.write_text('''<?xml version="1.0" encoding="utf-8"?>
@@ -53,7 +54,7 @@ manifest=out/'AndroidManifest.xml';manifest.write_text('''<?xml version="1.0" en
 <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
 </application></manifest>''')
 run([BT/'aapt2','compile','--dir',res,'-o',out/'res.zip']);unsigned=out/'unsigned.apk'
-run([BT/'aapt2','link','-o',unsigned,'-I',AJ,'--manifest',manifest,'--min-sdk-version','26','--target-sdk-version','35','--version-code','7','--version-name',VERSION,out/'res.zip'])
+run([BT/'aapt2','link','-o',unsigned,'-I',AJ,'--manifest',manifest,'--min-sdk-version','26','--target-sdk-version','35','--version-code','8','--version-name',VERSION,out/'res.zip'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:z.write(out/'classes.dex','classes.dex')
 aligned=out/'aligned.apk';run([BT/'zipalign','-f','4',unsigned,aligned]);apk=OUT/f'LinkLoopChat-{VERSION}-Android.apk';ks=WS/'nexiquar-drive-app'/'build'/'nexiquar-drive.keystore'
 run([BT/'apksigner','sign','--ks',ks,'--ks-pass','pass:nexiquar-drive','--key-pass','pass:nexiquar-drive','--out',apk,aligned]);run([BT/'apksigner','verify','--print-certs',apk])
