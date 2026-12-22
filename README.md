@@ -2,7 +2,7 @@
 
 Client Telegram **non ufficiale** Nexiquar per Android, Linux e Windows.
 
-Versione provvisoria 0.9.1: fix icone/bolla dallo screenshot Redmi di Mattia — glifi 21dp (invio 20) in cerchi vetro da 38dp dentro bottoni 42dp con margini 4–6dp tra header e composer (niente più cerchi sovrapposti, microfono e invio separati), tratto sottile 1.65, tab 25. Bolla in uscita min 108dp con padding 14 e riga ora+spunte spaziata: anche "ciao" si legge intero con ora e doppia spunta. Vero Liquid Glass Apple chiaro (vetro trasparente con rifrazione sopra aurora chiara, come Telegram iOS nuovo), tab bar a capsula h76, composer h60. L'APK pesa ~419 KB perché è solo UI Java: niente TDLib/librerie native finché non arrivano le credenziali api_id/api_hash; crescerà quando TDLib sarà integrato.
+Versione 1.0.0 con motore TDLib vero (tdjson 1.8.71) e credenziali app integrate in build da Nexiquar: login con numero e codice, chat vere, invio messaggi. Precedente 0.9.1: fix icone/bolla dallo screenshot Redmi di Mattia — glifi 21dp (invio 20) in cerchi vetro da 38dp dentro bottoni 42dp con margini 4–6dp tra header e composer (niente più cerchi sovrapposti, microfono e invio separati), tratto sottile 1.65, tab 25. Bolla in uscita min 108dp con padding 14 e riga ora+spunte spaziata: anche "ciao" si legge intero con ora e doppia spunta. Vero Liquid Glass Apple chiaro (vetro trasparente con rifrazione sopra aurora chiara, come Telegram iOS nuovo), tab bar a capsula h76, composer h60. L'APK ora include TDLib nativo per arm64/arm/x86_64 (circa 35 MB).
 (`assets/logo.png`, icona adattiva in safe zone, logo vero nella card login
 e accanto al titolo) e Liquid Glass serio migliorato secondo i principi di
 liquidglassdesign.com: rifrazione a lente sui bordi (bande inset con zoom
@@ -29,11 +29,11 @@ Come iMe e gli altri client pubblici, le credenziali API (api_id/api_hash) sono
 **integrate nell'app da Nexiquar**: l'utente inserisce solo numero di telefono,
 codice ricevuto via Telegram ed eventuale password 2FA. Nessuno deve andare su
 my.telegram.org. I valori reali vengono iniettati in build
-(`LINKLOOP_API_ID`/`LINKLOOP_API_HASH`) appena Telegram sblocca la creazione
-dell'app; nel sorgente pubblico restano vuoti (`core/AppCredentials.java`).
+(`LINKLOOP_API_ID`/`LINKLOOP_API_HASH`); nel sorgente pubblico restano vuoti
+(`core/AppCredentials.java`) e non sono committati nel repo.
 
-Il motore nativo TDLib (`tdjson`) verrà collegato tramite `TelegramEngine`
-insieme alle credenziali integrate; fino ad allora la build mostra chiaramente
-lo stato provvisorio/anteprima e non simula un accesso reale.
+Il motore nativo TDLib (`tdjson`, via JNA in `core/TdlibEngine.java`) gestisce
+autenticazione numero/codice/2FA, lista chat, cronologia e invio messaggi.
+La sessione resta sul dispositivo (database TDLib locale).
 
 Non è un'app ufficiale Telegram e non è affiliata a Telegram.
