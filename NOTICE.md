@@ -2,13 +2,13 @@
 
 LinkLoopChat è un client Telegram **non ufficiale** di Nexiquar, non affiliato a Telegram.
 
-Grafica e palette riprendono il tema darkblue e la nuova interfaccia Liquid Glass
-del client ufficiale, il cui codice sorgente Android è libero (GPLv2):
+Il layout riprende quello del client ufficiale (lista chat, ricerca, barra
+inferiore) e la grafica è il Liquid Glass del Nexiquar Store. Il codice
+sorgente Android ufficiale è libero (GPLv2):
 https://github.com/DrKLO/Telegram — client desktop ufficiale (GPLv3):
 https://github.com/telegramdesktop/tdesktop
 
-Questo repository è distribuito sotto GPLv2 (vedi LICENSE), come il sorgente
-Android ufficiale da cui deriva il tema grafico. Nome e logo Telegram non sono
+Questo repository è distribuito sotto GPLv2 (vedi LICENSE). Nome e logo Telegram non sono
 usati come marchio dell'app: il rebrand è LinkLoopChat.
 
 Le credenziali API (api_id/api_hash) di LinkLoopChat vengono integrate nell'app
