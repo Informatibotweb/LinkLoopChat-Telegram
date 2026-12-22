@@ -1,6 +1,7 @@
 package app.nexiquar.linkloopchat;
 import android.app.*;import android.content.*;import android.graphics.*;import android.media.*;import android.net.Uri;
 import android.os.*;import android.text.*;import android.view.*;import android.widget.*;
+import android.graphics.drawable.*;
 import java.io.*;import java.util.*;
 import app.nexiquar.linkloopchat.cloud.*;
 
@@ -32,6 +33,18 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   replyTo=null,pendingAttach="📄 Documento",folderFilter="Tutti";
  boolean recording=false,showArchived=false;
  MediaPlayer player=null;String playingPath=null;MediaRecorder recorder=null;
+ List<String[]> stickerSets=new ArrayList<>(),publicChats=new ArrayList<>(),
+  topicsData=new ArrayList<>();
+ Map<String,List<String[]>> stickersByScope=new HashMap<>();
+ String currentTopic="",currentTopicTitle="",publicQuery="";
+ boolean currentForum=false,publicOpened=false;
+ Handler uiHandler=new Handler(Looper.getMainLooper());
+ Runnable publicSearchTask=null;
+ // Player musicale interno: coda dai brani della chat
+ List<String[]> musicQueue=new ArrayList<>();int musicIndex=-1;
+ LinearLayout playerBar=null;TextView playerTitle=null,playerTime=null;
+ IconBtn playerPlayBtn=null;SeekBar playerSeek=null;boolean seekDragging=false;
+ Runnable playerTick=null;
  File voiceFile=null;
  DriveClient cloud=null;String cloudFolder=null,infoReturn="chat",infoSub="";
  Dialog cloudDlg=null;
@@ -155,7 +168,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    if(n>0){avgR=(int)(sr/n);avgG=(int)(sg/n);avgB=(int)(sb/n);}}
   int lum=(avgR*3+avgG*6+avgB)/10;
   // vetro CHIARO trasparente Apple: bianco appena velato, si vede sotto
-  int alpha=Math.max(88,Math.min(138,150-lum/3));
+  int alpha=Math.max(168,Math.min(214,225-lum/4)); // vetro piu opaco e leggibile (1.3)
   p.setShader(new LinearGradient(0,0,0,h,
    new int[]{Color.argb(alpha,255,255,255),
              Color.argb(Math.min(255,alpha+26),(255*3+avgR)/4,(255*3+avgG)/4,(255*3+avgB)/4)},
@@ -163,11 +176,11 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   c.drawRect(0,0,w,h,p);
   // speculare diagonale + luce superiore
   p.setShader(new LinearGradient(0,0,w*.75f,h*.9f,
-   new int[]{Color.argb(105,255,255,255),Color.argb(28,255,255,255),Color.TRANSPARENT},
+   new int[]{Color.argb(72,255,255,255),Color.argb(18,255,255,255),Color.TRANSPARENT},
    new float[]{0f,.45f,1f},Shader.TileMode.CLAMP));
   c.drawRect(0,0,w,h,p);
   p.setShader(new LinearGradient(0,0,0,h*.34f,
-   new int[]{Color.argb(95,255,255,255),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
+   new int[]{Color.argb(64,255,255,255),Color.TRANSPARENT},null,Shader.TileMode.CLAMP));
   c.drawRect(0,0,w,h,p);
   // spessore: ombra interna in basso
   p.setShader(new LinearGradient(0,h*.72f,0,h,
@@ -403,7 +416,13 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   search=field("Cerca chat",InputType.TYPE_CLASS_TEXT);
   search.addTextChangedListener(new TextWatcher(){
    public void beforeTextChanged(CharSequence s,int a,int b,int c){}
-   public void onTextChanged(CharSequence s,int a,int b,int c){renderChats();}
+   public void onTextChanged(CharSequence s,int a,int b,int c){renderChats();
+    final String q=s.toString().trim();
+    if(publicSearchTask!=null)uiHandler.removeCallbacks(publicSearchTask);
+    if(q.length()>=2){publicSearchTask=()->{publicQuery=q;
+      engine.searchPublicChats(q);};
+     uiHandler.postDelayed(publicSearchTask,650);}
+    else{publicQuery="";publicChats=new ArrayList<>();}}
    public void afterTextChanged(Editable s){}});
   TdlibEngine.dataDir=new java.io.File(getFilesDir(),"tdlib").getPath();
   showLogin();
@@ -488,14 +507,14 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   col.addView(head);
   ScrollView sv=new ScrollView(this);
   chatRows=new LinearLayout(this);chatRows.setOrientation(LinearLayout.VERTICAL);
-  chatRows.setPadding(dp(6),dp(2),dp(6),dp(104));
+  chatRows.setPadding(dp(6),dp(2),dp(6),dp(122));
   sv.addView(chatRows);col.addView(sv,new LinearLayout.LayoutParams(-1,0,1));
   frame.addView(col,new FrameLayout.LayoutParams(-1,-1));
   // FAB
   IconBtn fab=new IconBtn("pencil");fab.solid=true;fab.glyphDp=24f;
   fab.setOnClickListener(v->contactsDialog());
   FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(dp(62),dp(62));
-  fp.gravity=Gravity.BOTTOM|Gravity.END;fp.setMargins(0,0,dp(16),dp(104));
+  fp.gravity=Gravity.BOTTOM|Gravity.END;fp.setMargins(0,0,dp(16),dp(122));
   frame.addView(fab,fp);
   frame.addView(tabBar(),tabParams());
   screenBox.addView(frame,new LinearLayout.LayoutParams(-1,-1));
@@ -543,7 +562,15 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    setOnClickListener(v->{
     if(c[0].equals("__archive")){showArchived=true;renderChats();return;}
     if(c[0].equals("__back")){showArchived=false;renderChats();return;}
+    if(c[0].startsWith("__public:")){
+     String id=c[0].substring(9);
+     current=id;currentTitle=c[1];currentType=c.length>7?c[7]:"channel";
+     currentForum=flag(c,'f');currentTopic="";currentTopicTitle="";
+     topicsData=new ArrayList<>();publicOpened=true;
+     showConversation(c[1],subFor(c));engine.openPublicChat(id);return;}
     current=c[0];currentTitle=c[1];currentType=c.length>7?c[7]:"private";
+    currentForum=flag(c,'f');currentTopic="";currentTopicTitle="";
+    topicsData=new ArrayList<>();publicOpened=false;
     showConversation(c[1],subFor(c));engine.openChat(c[0]);});}
   protected void onMeasure(int w,int h){
    setMeasuredDimension(MeasureSpec.getSize(w),dp(72));}
@@ -561,8 +588,12 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    cv.save();cv.translate(dp(10),dp(9));av.draw(cv);cv.restore();
    float tx=dp(76);
    p.setColor(TEXT);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(16));
-   cv.drawText(c[1],tx,dp(30),p);
-   float nx=tx+p.measureText(c[1])+dp(6);
+   String title=c[1];float titleMax=w-tx-dp(74);
+   while(p.measureText(title)>titleMax&&title.length()>3)
+    title=title.substring(0,title.length()-2);
+   if(!title.equals(c[1]))title=title.trim()+"…";
+   cv.drawText(title,tx,dp(30),p);
+   float nx=tx+p.measureText(title)+dp(6);
    if(flag(c,'v')){p.setColor(ACCENT);cv.drawCircle(nx+dp(7),dp(24),dp(7.5f),p);
     p.setColor(Color.WHITE);p.setStyle(Paint.Style.STROKE);
     p.setStrokeWidth(dp(1.7f));p.setStrokeCap(Paint.Cap.ROUND);
@@ -625,6 +656,23 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    if(folderFilter.equals("Canali")&&!type.equals("channel"))continue;
    if(!q.isEmpty()&&!(c[1]+" "+c[2]).toLowerCase().contains(q))continue;
    chatRows.addView(new ChatRow(c),lp(-1,dp(72)));}
+  // Ricerca pubblica: canali/gruppi esterni che non segui ancora
+  if(q.length()>=2){
+   TextView head=tv("Canali e gruppi pubblici",13,SUB,true);
+   head.setPadding(dp(14),dp(14),dp(14),dp(6));
+   chatRows.addView(head,lp(-1,-2));
+   if(publicChats.isEmpty()){
+    TextView wait=tv("Cerco su Telegram…",14,SUB,false);
+    wait.setPadding(dp(14),dp(4),dp(14),dp(10));
+    chatRows.addView(wait,lp(-1,-2));}
+   for(String[] c:publicChats){
+    boolean known=false;
+    for(String[] k:chatData)if(k[0].equals(c[0]))known=true;
+    if(known)continue;
+    String[] row=c.clone();row[0]="__public:"+c[0];
+    if(row.length>10&&!row[10].isEmpty()&&(row[2]==null||row[2].isEmpty()))
+     row[2]="@"+row[10];
+    chatRows.addView(new ChatRow(row),lp(-1,dp(72)));}}
  }
  // ---------- Conversazione ----------
  void showConversation(String title,String sub){
@@ -676,6 +724,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   pinnedView.setSingleLine(true);pinnedView.setEllipsize(TextUtils.TruncateAt.END);
   pinBar.addView(pinnedView);
   if(!pinnedFor(current).isEmpty())col.addView(pinBar);
+  if(currentForum)col.addView(topicsBar());
   bubbleScroll=new ScrollView(this);
   bubbleBox=new LinearLayout(this);bubbleBox.setOrientation(LinearLayout.VERTICAL);
   bubbleBox.setPadding(dp(14),dp(12),dp(14),dp(8));
@@ -702,8 +751,217 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   composer.addView(mic,lp(dp(42),dp(42)));
   composer.addView(send,lpM(dp(42),dp(42),6,0,0,0));
   compWrap.addView(composer,new LinearLayout.LayoutParams(-1,dp(60)));
+  playerBar=buildPlayerBar();
+  if(player!=null&&musicIndex>=0)col.addView(playerBar);
   col.addView(compWrap);
   screenBox.addView(col,new LinearLayout.LayoutParams(-1,-1));
+ }
+
+ // ---------- Sezioni forum (topics) ----------
+ LinearLayout topicsBarBox=null;
+ View topicsBar(){
+  HorizontalScrollView hsv=new HorizontalScrollView(this);
+  hsv.setHorizontalScrollBarEnabled(false);
+  topicsBarBox=new LinearLayout(this);topicsBarBox.setOrientation(LinearLayout.HORIZONTAL);
+  topicsBarBox.setPadding(dp(12),dp(8),dp(12),dp(8));
+  hsv.addView(topicsBarBox);
+  renderTopicChips();
+  return hsv;
+ }
+ void renderTopicChips(){
+  if(topicsBarBox==null)return;topicsBarBox.removeAllViews();
+  if(topicsData.isEmpty()){
+   topicsBarBox.addView(tv("Carico le sezioni…",13.5f,SUB,false));return;}
+  for(String[] t:topicsData){
+   final boolean sel=col(t,0).equals(currentTopic);
+   String label=col(t,1)+(col(t,2).isEmpty()||col(t,2).equals("0")?""
+     :"  "+col(t,2));
+   TextView ch=tv(label,13.5f,sel?Color.WHITE:ICON,sel);
+   ch.setPadding(dp(14),dp(8),dp(14),dp(8));ch.setClickable(true);
+   ch.setBackground(new android.graphics.drawable.Drawable(){
+    public void draw(Canvas c){Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+     p.setColor(sel?ACCENT:Color.argb(215,255,255,255));
+     c.drawRoundRect(new RectF(getBounds()),getBounds().height()/2f,
+      getBounds().height()/2f,p);
+     p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb(200,255,255,255));
+     c.drawRoundRect(new RectF(.5f,.5f,getBounds().width()-.5f,
+      getBounds().height()-.5f),getBounds().height()/2f,
+      getBounds().height()/2f,p);}
+    public void setAlpha(int a){}public void setColorFilter(ColorFilter f){}
+    public int getOpacity(){return PixelFormat.TRANSLUCENT;}});
+   ch.setOnClickListener(v->openTopicUi(t));
+   LinearLayout.LayoutParams cp=lp(-2,-2);cp.setMargins(0,0,dp(7),0);
+   topicsBarBox.addView(ch,cp);}
+ }
+ void openTopicUi(String[] t){
+  currentTopic=col(t,0);currentTopicTitle=col(t,1);
+  if(chatSub!=null)chatSub.setText("Sezione: "+currentTopicTitle);
+  renderTopicChips();
+  if(bubbleBox!=null){bubbleBox.removeAllViews();addDatePill();
+   TextView wait=tv("Carico i messaggi della sezione…",14,SUB,false);
+   wait.setGravity(Gravity.CENTER);bubbleBox.addView(wait,lpM(-1,-2,0,24,0,0));}
+  engine.openTopic(current,currentTopic);
+ }
+ void showTopicList(){
+  if(bubbleBox==null)return;
+  bubbleBox.removeAllViews();
+  TextView head=tv("Scegli una sezione",17,TEXT,true);
+  head.setPadding(dp(6),dp(8),dp(6),dp(10));bubbleBox.addView(head);
+  if(topicsData.isEmpty()){
+   bubbleBox.addView(tv("Carico le sezioni da Telegram…",14.5f,SUB,false),
+    lpM(-1,-2,6,6,6,6));return;}
+  for(String[] t:topicsData){
+   LinearLayout row=new LinearLayout(this);
+   row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
+   row.setPadding(dp(14),dp(13),dp(14),dp(13));row.setClickable(true);
+   row.setBackground(new android.graphics.drawable.Drawable(){
+    public void draw(Canvas c){Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+     p.setColor(Color.argb(205,255,255,255));
+     c.drawRoundRect(new RectF(0,dp(2),getBounds().width(),
+      getBounds().height()-dp(2)),dp(18),dp(18),p);
+     p.setStyle(Paint.Style.STROKE);p.setColor(Color.argb(205,255,255,255));
+     c.drawRoundRect(new RectF(.5f,dp(2.5f),getBounds().width()-.5f,
+      getBounds().height()-dp(2.5f)),dp(18),dp(18),p);}
+    public void setAlpha(int a){}public void setColorFilter(ColorFilter f){}
+    public int getOpacity(){return PixelFormat.TRANSLUCENT;}});
+   View dot=new View(this){protected void onDraw(Canvas c){
+    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+    int colr=ACCENT;try{colr=Integer.parseInt(col(t,3));}catch(Exception ignored){}
+    if(colr==0)colr=ACCENT;
+    p.setColor(colr|0xFF000000);
+    c.drawCircle(getWidth()/2f,getHeight()/2f,dp(9),p);}};
+   row.addView(dot,lp(dp(30),dp(30)));
+   TextView nm=tv(col(t,1),16,TEXT,true);
+   nm.setSingleLine(true);nm.setEllipsize(TextUtils.TruncateAt.END);
+   row.addView(nm,new LinearLayout.LayoutParams(0,-2,1));
+   if(!col(t,2).isEmpty()&&!col(t,2).equals("0")){
+    TextView badge=tv(col(t,2),12,Color.WHITE,true);
+    badge.setPadding(dp(9),dp(3),dp(9),dp(3));
+    badge.setBackground(new android.graphics.drawable.Drawable(){
+     public void draw(Canvas c){Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+      p.setColor(ACCENT);
+      c.drawRoundRect(new RectF(getBounds()),getBounds().height()/2f,
+       getBounds().height()/2f,p);}
+     public void setAlpha(int a){}public void setColorFilter(ColorFilter f){}
+     public int getOpacity(){return PixelFormat.TRANSLUCENT;}});
+    row.addView(badge);}
+   row.setOnClickListener(v->openTopicUi(t));
+   bubbleBox.addView(row,lpM(-1,-2,0,3,0,3));}
+ }
+ // ---------- Player musicale interno ----------
+ LinearLayout buildPlayerBar(){
+  LinearLayout wrap=new LinearLayout(this);
+  wrap.setPadding(dp(12),dp(2),dp(12),0);
+  GlassPanel bar=new GlassPanel(26);bar.setOrientation(LinearLayout.VERTICAL);
+  bar.setPadding(dp(14),dp(10),dp(14),dp(8));
+  LinearLayout top=new LinearLayout(this);top.setOrientation(LinearLayout.HORIZONTAL);
+  top.setGravity(Gravity.CENTER_VERTICAL);
+  playerTitle=tv("🎵",14,TEXT,true);playerTitle.setSingleLine(true);
+  playerTitle.setEllipsize(TextUtils.TruncateAt.END);
+  top.addView(playerTitle,new LinearLayout.LayoutParams(0,-2,1));
+  IconBtn prev=new IconBtn("back");prev.glyphDp=19f;
+  prev.setOnClickListener(v->musicStep(-1));
+  playerPlayBtn=new IconBtn("send");playerPlayBtn.glyphDp=19f;
+  playerPlayBtn.setOnClickListener(v->musicToggle());
+  IconBtn next=new IconBtn("back");next.glyphDp=19f;next.setRotation(180);
+  next.setOnClickListener(v->musicStep(1));
+  IconBtn close=new IconBtn("dots");close.glyphDp=19f;
+  close.setOnClickListener(v->musicStop());
+  top.addView(prev,lp(dp(40),dp(40)));
+  top.addView(playerPlayBtn,lpM(dp(40),dp(40),4,0,0,0));
+  top.addView(next,lpM(dp(40),dp(40),4,0,0,0));
+  top.addView(close,lpM(dp(40),dp(40),4,0,0,0));
+  bar.addView(top);
+  LinearLayout seekRow=new LinearLayout(this);
+  seekRow.setOrientation(LinearLayout.HORIZONTAL);
+  seekRow.setGravity(Gravity.CENTER_VERTICAL);
+  playerTime=tv("0:00 / 0:00",11.5f,SUB,false);
+  playerSeek=new SeekBar(this);playerSeek.setMax(1000);
+  playerSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+   public void onProgressChanged(SeekBar sb,int prog,boolean fromUser){}
+   public void onStartTrackingTouch(SeekBar sb){seekDragging=true;}
+   public void onStopTrackingTouch(SeekBar sb){seekDragging=false;
+    if(player!=null){try{int dur=player.getDuration();
+     if(dur>0)player.seekTo(dur*sb.getProgress()/1000);}catch(Exception ignored){}}}});
+  seekRow.addView(playerSeek,new LinearLayout.LayoutParams(0,-2,1));
+  seekRow.addView(playerTime);
+  bar.addView(seekRow);
+  wrap.addView(bar,new LinearLayout.LayoutParams(-1,-2));
+  updatePlayerUi();
+  return wrap;
+ }
+ void ensurePlayerBar(){
+  if(playerBar!=null&&playerBar.getParent()!=null)return;
+  if(screen.equals("chat"))showConversation(currentTitle,
+    chatSub==null?"":chatSub.getText().toString());
+ }
+ void updatePlayerUi(){
+  if(playerTitle==null)return;
+  String title="🎵 Nessun brano";
+  if(musicIndex>=0&&musicIndex<musicQueue.size()){
+   String[] r=musicQueue.get(musicIndex);
+   title="🎵 "+(col(r,1).isEmpty()?"Audio":col(r,1).split("\n")[0])
+     +"  ·  "+(musicIndex+1)+"/"+musicQueue.size();}
+  playerTitle.setText(title);
+  if(playerPlayBtn!=null){playerPlayBtn.active=player!=null&&player.isPlaying();
+   playerPlayBtn.invalidate();}
+ }
+ void startPlayerTick(){
+  if(playerTick!=null)uiHandler.removeCallbacks(playerTick);
+  playerTick=new Runnable(){public void run(){
+   if(player!=null&&playerSeek!=null&&!seekDragging){
+    try{int dur=player.getDuration(),pos=player.getCurrentPosition();
+     if(dur>0)playerSeek.setProgress(pos*1000/dur);
+     if(playerTime!=null)playerTime.setText(fmtDur(String.valueOf(pos/1000))
+       +" / "+fmtDur(String.valueOf(Math.max(0,dur/1000))));}catch(Exception ignored){}}
+   updatePlayerUi();
+   uiHandler.postDelayed(this,500);}};
+  uiHandler.post(playerTick);
+ }
+ void playMusicAt(int index){
+  // coda = tutti gli audio/vocali scaricati della chat corrente
+  musicQueue=new ArrayList<>();
+  for(String[] r:currentMessages)
+   if((col(r,4).equals("audio")||col(r,4).equals("voice"))&&!col(r,5).isEmpty())
+    musicQueue.add(r);
+  if(index<0||index>=musicQueue.size())return;
+  musicIndex=index;
+  String[] row=musicQueue.get(index);
+  try{
+   if(player!=null){player.release();player=null;}
+   player=new MediaPlayer();player.setDataSource(col(row,5));
+   player.setOnCompletionListener(mp->musicStep(1));
+   player.prepare();player.start();playingPath=col(row,5);
+   ensurePlayerBar();updatePlayerUi();startPlayerTick();
+  }catch(Exception e){toast("Audio non riproducibile: "+e.getMessage());}
+ }
+ void playAudioRow(String[] row){
+  int idx=0;boolean found=false;
+  for(String[] r:currentMessages){
+   if((col(r,4).equals("audio")||col(r,4).equals("voice"))&&!col(r,5).isEmpty()){
+    if(col(r,0).equals(col(row,0))){found=true;break;}
+    idx++;}}
+  if(found)playMusicAt(idx);
+  else{currentMessages.add(row);playMusicAt(0);}
+ }
+ void musicToggle(){
+  if(player==null){if(musicIndex>=0)playMusicAt(musicIndex);return;}
+  if(player.isPlaying())player.pause();else player.start();
+  updatePlayerUi();
+ }
+ void musicStep(int dir){
+  int next=musicIndex+dir;
+  if(next<0)next=0;
+  if(next>=musicQueue.size()){musicStop();return;}
+  playMusicAt(next);
+ }
+ void musicStop(){
+  if(player!=null){try{player.stop();}catch(Exception ignored){}
+   player.release();player=null;}
+  playingPath=null;musicIndex=-1;
+  if(playerTick!=null)uiHandler.removeCallbacks(playerTick);
+  if(playerBar!=null&&playerBar.getParent() instanceof ViewGroup)
+   ((ViewGroup)playerBar.getParent()).removeView(playerBar);
  }
  void doSend(){
   String t=msg.getText().toString().trim();if(t.isEmpty())return;
@@ -761,16 +1019,9 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   try{startActivity(i);}catch(Exception e){toast("Nessuna app per aprire questo file");}
  }
  void playAudio(String path,TextView label){
-  try{
-   if(player!=null&&path.equals(playingPath)){
-    if(player.isPlaying()){player.pause();label.setText("▶  Riproduci");}
-    else{player.start();label.setText("⏸  Pausa");}
-    return;}
-   if(player!=null){player.release();player=null;}
-   player=new MediaPlayer();player.setDataSource(path);player.prepare();player.start();
-   playingPath=path;label.setText("⏸  Pausa");
-   player.setOnCompletionListener(mp->{label.setText("▶  Riproduci");playingPath=null;});
-  }catch(Exception e){toast("Audio non riproducibile: "+e.getMessage());}
+  if(player!=null&&path.equals(playingPath)){musicToggle();return;}
+  for(String[] r:currentMessages)if(col(r,5).equals(path)){playAudioRow(r);return;}
+  playAudioRow(new String[]{"x","Audio","0","","audio",path,"","","","0","0","",""});
  }
  void showVideo(String path){
   if(path==null||path.isEmpty())return;
@@ -818,16 +1069,20 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   b.setWillNotDraw(false);b.setOrientation(LinearLayout.VERTICAL);
   b.setPadding(dp(sticker?2:10),dp(sticker?2:8),dp(sticker?2:10),dp(sticker?2:7));
   b.setMinimumWidth(dp(mine?108:96));
-  int maxW=(int)(getResources().getDisplayMetrics().widthPixels*.78f);
+  int maxW=(int)(getResources().getDisplayMetrics().widthPixels*.82f)-dp(28);
   String sender=col(row,12);
   if(!mine&&!sender.isEmpty()&&!sender.equals(currentTitle)){
-   TextView sn=tv(sender,12.5f,ACCENT,true);b.addView(sn);}
+   TextView sn=tv(sender,12.5f,ACCENT,true);
+   sn.setMaxWidth(maxW-dp(20));sn.setSingleLine(false);b.addView(sn);}
   String imagePath=!thumb.isEmpty()?thumb:file;
   if(kind.equals("photo")||kind.equals("sticker")||kind.equals("video")
      ||kind.equals("animation")){
-   ImageView iv=mediaImage(imagePath,dp(sticker?180:280),dp(sticker?180:330));
+   View iv=sticker?stickerView(file,thumb,col(row,13),dp(180))
+     :mediaImage(imagePath,dp(280),dp(330));
    if(iv!=null){
+    iv.setClickable(true);
     iv.setOnClickListener(v->{
+     if(sticker){stickerPackSheet(col(row,14),col(row,15));return;}
      if(kind.equals("video")||kind.equals("animation")){
       if(!file.isEmpty())showVideo(file);else engine.downloadMedia(current,col(row,0));
      }else if(!file.isEmpty()&&!file.endsWith(".tgs"))showPhoto(file);
@@ -850,13 +1105,13 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   if(kind.equals("audio")||kind.equals("voice")){
    TextView play=tv(file.isEmpty()?"⬇ Scarica audio":"▶  Riproduci",15,ACCENT,true);
    play.setPadding(dp(4),dp(4),dp(4),dp(2));play.setClickable(true);
-   play.setOnClickListener(v->{if(!file.isEmpty())playAudio(file,play);
+   play.setOnClickListener(v->{if(!file.isEmpty())playAudioRow(row);
     else engine.downloadMedia(current,col(row,0));});
    b.addView(play);
   }
   if(kind.equals("document")){
    String name=col(row,7).isEmpty()?"Documento":col(row,7);
-   TextView doc=tv("📄 "+name,15,TEXT,true);doc.setMaxWidth(maxW-dp(28));
+   TextView doc=tv("📄 "+name,15,TEXT,true);doc.setMaxWidth(maxW-dp(20));doc.setSingleLine(false);doc.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
    doc.setClickable(true);
    doc.setOnClickListener(v->{if(!file.isEmpty())openLocalFile(file,col(row,8));
     else engine.downloadMedia(current,col(row,0));});
@@ -873,7 +1128,10 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
     ||(kind.equals("video")&&clean.isEmpty());
   if(!clean.isEmpty()&&!hideText){
    TextView t=tv(clean,15,TEXT,false);t.setLineSpacing(0,1.15f);
-   t.setMaxWidth(maxW-dp(28));t.setMinWidth(dp(52));
+   t.setMaxWidth(maxW-dp(20));t.setMinWidth(dp(52));
+   t.setSingleLine(false);t.setEllipsize(null);
+   t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+   t.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
    t.setPadding(dp(4),dp(3),dp(4),0);
    // comandi bot toccabili nel testo
    java.util.regex.Matcher m=java.util.regex.Pattern
@@ -920,7 +1178,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
    for(String btn:line.split("\t")){
     String[] parts=btn.split("\\.",-1);if(parts.length<3)continue;
     String label=unb64(parts[0]),type=unb64(parts[1]),data=unb64(parts[2]);
-    TextView bt=tv(label,13.5f,ACCENT,true);bt.setGravity(Gravity.CENTER);
+    TextView bt=tv(label,13.5f,ACCENT,true);bt.setGravity(Gravity.CENTER);bt.setSingleLine(false);bt.setEllipsize(null);
     bt.setPadding(dp(10),dp(9),dp(10),dp(9));bt.setClickable(true);
     bt.setBackground(new android.graphics.drawable.Drawable(){
      public void draw(Canvas c){Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1364,10 +1622,180 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
      "📊 Sondaggio: "+q.getText()+"\n"
      +opts.getText().toString().replace(",","  ·  "))});
  }
- void emojiDialog(){
-  String[] items={"😀","😂","❤️","👍","🔥","🎉","😮","😢","🙏","👏","🤔","😎"};
-  listSheet("Emoji",items,w->msg.setText(msg.getText().toString()+items[w]));
+
+ // ---------- Sticker animati veri ----------
+ View stickerView(String file,String thumb,String format,int sizePx){
+  String f=format==null?"":format;
+  // video sticker WebM: riproduzione in loop senza audio
+  if((f.equals("video")||file.endsWith(".webm"))&&!file.isEmpty()){
+   TextureView tvv=new TextureView(this);
+   tvv.setLayoutParams(lp(sizePx,sizePx));
+   tvv.setSurfaceTextureListener(new TextureView.SurfaceTextureListener(){
+    MediaPlayer mp=null;
+    public void onSurfaceTextureAvailable(SurfaceTexture st,int w,int h){
+     try{mp=new MediaPlayer();mp.setDataSource(file);
+      mp.setSurface(new Surface(st));mp.setLooping(true);
+      mp.setVolume(0,0);mp.prepareAsync();
+      mp.setOnPreparedListener(MediaPlayer::start);
+     }catch(Exception ignored){}}
+    public void onSurfaceTextureSizeChanged(SurfaceTexture st,int w,int h){}
+    public boolean onSurfaceTextureDestroyed(SurfaceTexture st){
+     if(mp!=null){try{mp.stop();}catch(Exception ignored){}mp.release();}
+     return true;}
+    public void onSurfaceTextureUpdated(SurfaceTexture st){}});
+   return tvv;
+  }
+  // WebP animato (e statico): AnimatedImageDrawable anima davvero
+  String img=!file.isEmpty()&&!file.endsWith(".tgs")?file:thumb;
+  if(!img.isEmpty()&&Build.VERSION.SDK_INT>=28){
+   try{
+    ImageDecoder.Source src=ImageDecoder.createSource(new File(img));
+    Drawable dr=ImageDecoder.decodeDrawable(src);
+    ImageView iv=new ImageView(this);iv.setImageDrawable(dr);
+    iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    iv.setLayoutParams(lp(sizePx,sizePx));
+    if(dr instanceof AnimatedImageDrawable){
+     AnimatedImageDrawable ad=(AnimatedImageDrawable)dr;
+     ad.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);ad.start();}
+    return iv;
+   }catch(Exception ignored){}
+  }
+  ImageView iv=mediaImage(img,sizePx,sizePx);
+  if(iv!=null){iv.setLayoutParams(lp(sizePx,sizePx));
+   iv.setScaleType(ImageView.ScaleType.FIT_CENTER);}
+  return iv;
  }
+ // Pannello sticker: Salvati / Recenti / Pacchetti + emoji
+ void stickerPanel(){
+  engine.requestStickerSets();engine.requestSavedStickers();
+  engine.requestRecentStickers();
+  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+  LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);
+  String[] names={"Salvati","Recenti","Pacchetti","Emoji"};
+  LinearLayout content=new LinearLayout(this);
+  content.setOrientation(LinearLayout.VERTICAL);
+  Dialog[] holder=new Dialog[1];
+  Runnable[] renders=new Runnable[4];
+  for(int i=0;i<names.length;i++){final int idx=i;
+   TextView tab=tv(names[i],14,ACCENT,true);tab.setGravity(Gravity.CENTER);
+   tab.setPadding(dp(8),dp(10),dp(8),dp(10));tab.setClickable(true);
+   tab.setOnClickListener(v->renders[idx].run());
+   tabs.addView(tab,new LinearLayout.LayoutParams(0,-2,1));}
+  box.addView(tabs);
+  ScrollView sv=new ScrollView(this);sv.addView(content);
+  box.addView(sv,lp(-1,dp(430)));
+  renders[0]=()->renderStickerGrid(content,"saved",holder);
+  renders[1]=()->renderStickerGrid(content,"recent",holder);
+  renders[2]=()->renderStickerSets(content,holder);
+  renders[3]=()->{content.removeAllViews();
+   String[] items={"😀","😂","❤️","👍","🔥","🎉","😮","😢","🙏","👏","🤔","😎",
+    "🥰","😴","🤯","🥳","😇","🙃","💯","✨","🎵","⚽","🍕","🚀"};
+   LinearLayout row=null;
+   for(int i=0;i<items.length;i++){
+    if(i%6==0){row=new LinearLayout(this);
+     row.setOrientation(LinearLayout.HORIZONTAL);content.addView(row);}
+    final String e=items[i];
+    TextView cell=tv(e,30,TEXT,false);cell.setGravity(Gravity.CENTER);
+    cell.setPadding(0,dp(8),0,dp(8));cell.setClickable(true);
+    cell.setOnClickListener(v->{msg.setText(msg.getText().toString()+e);
+     if(holder[0]!=null)holder[0].dismiss();});
+    row.addView(cell,new LinearLayout.LayoutParams(0,-2,1));}};
+  renders[0].run();
+  holder[0]=glassSheet("Sticker",box,new String[]{"Chiudi"},null);
+  stickerPanelContent=content;stickerPanelHolder=holder;stickerPanelRenders=renders;
+ }
+ LinearLayout stickerPanelContent=null;Dialog[] stickerPanelHolder=null;
+ Runnable[] stickerPanelRenders=null;String stickerPanelScope="saved";
+ void renderStickerGrid(LinearLayout content,String scope,Dialog[] holder){
+  stickerPanelScope=scope;
+  content.removeAllViews();
+  List<String[]> stickers=stickersByScope.get(scope);
+  if(stickers==null||stickers.isEmpty()){
+   content.addView(tv(scope.equals("saved")
+     ?"Nessuno sticker salvato. Tocca uno sticker in chat e salvalo, "
+      +"oppure apri un pacchetto."
+     :"Carico gli sticker da Telegram…",14.5f,SUB,false),lpM(-1,-2,10,16,10,16));
+   return;}
+  LinearLayout row=null;
+  for(int i=0;i<stickers.size();i++){
+   if(i%4==0){row=new LinearLayout(this);
+    row.setOrientation(LinearLayout.HORIZONTAL);content.addView(row);}
+   String[] st=stickers.get(i);
+   View cell=stickerView(col(st,2),col(st,3),col(st,4),dp(78));
+   if(cell==null)cell=tv(col(st,1).isEmpty()?"Sticker":col(st,1),28,TEXT,false);
+   cell.setLayoutParams(new LinearLayout.LayoutParams(0,dp(84),1));
+   cell.setClickable(true);
+   cell.setOnClickListener(v->{engine.sendSticker(current,col(st,0));
+    if(holder[0]!=null)holder[0].dismiss();});
+   cell.setOnLongClickListener(v->{
+    listSheet("Sticker",new String[]{"Salva nei preferiti",
+      "Rimuovi dai preferiti","Apri pacchetto"},w->{
+      if(w==0){engine.toggleFavoriteSticker(col(st,0),true);
+       toast("Sticker salvato ⭐");}
+      else if(w==1){engine.toggleFavoriteSticker(col(st,0),false);
+       toast("Rimosso dai salvati");}
+      else stickerPackSheet(col(st,5),col(st,0));});
+    return true;});
+   row.addView(cell);}
+ }
+ void renderStickerSets(LinearLayout content,Dialog[] holder){
+  stickerPanelScope="sets";
+  content.removeAllViews();
+  if(stickerSets.isEmpty()){
+   content.addView(tv("Carico i pacchetti da Telegram…",14.5f,SUB,false),
+    lpM(-1,-2,10,16,10,16));return;}
+  for(String[] set:stickerSets){
+   LinearLayout row=new LinearLayout(this);
+   row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
+   row.setPadding(dp(12),dp(9),dp(12),dp(9));row.setClickable(true);
+   row.setBackground(new android.graphics.drawable.Drawable(){
+    public void draw(Canvas c){Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+     p.setColor(Color.argb(190,255,255,255));
+     c.drawRoundRect(new RectF(0,dp(2),getBounds().width(),
+      getBounds().height()-dp(2)),dp(18),dp(18),p);}
+    public void setAlpha(int a){}public void setColorFilter(ColorFilter f){}
+    public int getOpacity(){return PixelFormat.TRANSLUCENT;}});
+   View thumb=stickerView("",col(set,4),"static",dp(52));
+   if(thumb==null)thumb=tv("🎨",26,TEXT,false);
+   row.addView(thumb,lp(dp(56),dp(56)));
+   LinearLayout texts=new LinearLayout(this);
+   texts.setOrientation(LinearLayout.VERTICAL);texts.setPadding(dp(12),0,0,0);
+   TextView nm=tv(col(set,1),16,TEXT,true);
+   nm.setSingleLine(true);nm.setEllipsize(TextUtils.TruncateAt.END);
+   texts.addView(nm);
+   texts.addView(tv(col(set,3)+" sticker",13,SUB,false));
+   row.addView(texts,new LinearLayout.LayoutParams(0,-2,1));
+   row.setOnClickListener(v->{
+    engine.requestStickerSet(col(set,0));
+    renderStickerGrid(content,col(set,0),holder);});
+   content.addView(row,lpM(-1,-2,0,3,0,3));}
+ }
+ void stickerPackSheet(String setId,String stickerId){
+  if(setId==null||setId.isEmpty()){
+   messageSheet("Sticker","Pacchetto non disponibile per questo sticker.");
+   return;}
+  engine.requestStickerSet(setId);
+  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+  String title="Pacchetto sticker";
+  for(String[] set:stickerSets)if(col(set,0).equals(setId))title=col(set,1);
+  LinearLayout content=new LinearLayout(this);
+  content.setOrientation(LinearLayout.VERTICAL);
+  ScrollView sv=new ScrollView(this);sv.addView(content);
+  box.addView(sv,lp(-1,dp(400)));
+  Dialog[] holder=new Dialog[1];
+  renderStickerGrid(content,setId,holder);
+  holder[0]=glassSheet(title,box,
+   new String[]{"⭐ Salva sticker","Aggiungi pacchetto","Chiudi"},
+   new View.OnClickListener[]{
+    v->{if(stickerId!=null&&!stickerId.isEmpty()){
+      engine.toggleFavoriteSticker(stickerId,true);
+      toast("Sticker salvato ⭐");}},
+    v->{engine.installStickerSet(setId);
+     toast("Pacchetto aggiunto ai tuoi sticker ✓");},null});
+  stickerPanelContent=content;stickerPanelHolder=holder;
+  stickerPanelScope=setId;
+ }
+ void emojiDialog(){stickerPanel();}
  void voice(IconBtn mic){
   if(!recording){
    if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
@@ -1416,12 +1844,21 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
   showInfoScreen(info,false);
  }
  void chatMenuDialog(){
-  String[] items=currentType.equals("bot")
-   ?new String[]{"Info contatto","Comandi bot","Cerca nei messaggi"}
-   :new String[]{"Info","Cerca nei messaggi"};
-  listSheet(currentTitle,items,w->{
-   if(w==0)chatInfoDialog();
-   else if(currentType.equals("bot")&&w==1)botCommandsDialog();
+  List<String> items=new ArrayList<>();
+  items.add("Info");
+  if(currentForum)items.add("Sezioni");
+  if(currentType.equals("bot"))items.add("Comandi bot");
+  if(publicOpened)items.add(currentType.equals("channel")
+    ?"Unisciti al canale":"Unisciti al gruppo");
+  items.add("Cerca nei messaggi");
+  listSheet(currentTitle,items.toArray(new String[0]),w->{
+   String it=items.get(w);
+   if(it.equals("Info"))chatInfoDialog();
+   else if(it.equals("Sezioni")){currentTopic="";currentTopicTitle="";
+    renderTopicChips();showTopicList();}
+   else if(it.equals("Comandi bot"))botCommandsDialog();
+   else if(it.startsWith("Unisciti")){engine.joinChat(current);
+    toast("Iscrizione inviata a Telegram ✓");}
    else searchDialog();});
  }
  void botCommandsDialog(){
@@ -1497,7 +1934,9 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
  }
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
  public void onBackPressed(){
-  if(screen.equals("chat"))showChatList();
+  if(screen.equals("chat")&&currentForum&&!currentTopic.isEmpty()){
+   currentTopic="";currentTopicTitle="";renderTopicChips();showTopicList();}
+  else if(screen.equals("chat"))showChatList();
   else if(screen.equals("info")){if(infoReturn.equals("list"))showChatList();
    else{showConversation(currentTitle,infoSub);engine.openChat(current);}}
   else super.onBackPressed();}
@@ -1521,6 +1960,7 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
  public void onMessages(String chat,List<String[]> m){
   runOnUiThread(()->{
    if(!chat.equals(current)||bubbleBox==null)return;
+   if(currentForum&&currentTopic.isEmpty()){showTopicList();return;}
    currentMessages=new ArrayList<>(m);
    bubbleBox.removeAllViews();addDatePill();
    for(String[] row:m)addBubble(row);});
@@ -1537,8 +1977,28 @@ public class MainActivity extends Activity implements TelegramEngine.Listener{
     if(screen.equals("info"))showInfoScreen(info,false);
    }});}
  public void onNavigateChat(String chat,String title){
-  runOnUiThread(()->{current=chat;currentTitle=title;currentType="private";
+  runOnUiThread(()->{current=chat;currentTitle=title;
+   if(currentType==null||currentType.isEmpty())currentType="private";
    showConversation(title,"");});}
+ public void onStickerSets(List<String[]> sets){
+  runOnUiThread(()->{stickerSets=new ArrayList<>(sets);
+   if(stickerPanelContent!=null&&stickerPanelScope.equals("sets")
+      &&stickerPanelHolder!=null&&stickerPanelHolder[0]!=null
+      &&stickerPanelHolder[0].isShowing())
+    renderStickerSets(stickerPanelContent,stickerPanelHolder);});}
+ public void onStickers(String scope,List<String[]> stickers){
+  runOnUiThread(()->{stickersByScope.put(scope,new ArrayList<>(stickers));
+   if(stickerPanelContent!=null&&scope.equals(stickerPanelScope)
+      &&stickerPanelHolder!=null&&stickerPanelHolder[0]!=null
+      &&stickerPanelHolder[0].isShowing())
+    renderStickerGrid(stickerPanelContent,scope,stickerPanelHolder);});}
+ public void onTopics(String chat,List<String[]> topics){
+  runOnUiThread(()->{if(!chat.equals(current))return;
+   topicsData=new ArrayList<>(topics);currentForum=true;
+   renderTopicChips();
+   if(screen.equals("chat")&&currentTopic.isEmpty())showTopicList();});}
+ public void onPublicChats(List<String[]> chats){
+  runOnUiThread(()->{publicChats=new ArrayList<>(chats);renderChats();});}
  public void onNotice(String message){
   runOnUiThread(()->{
    if(message.startsWith("URL:"))
