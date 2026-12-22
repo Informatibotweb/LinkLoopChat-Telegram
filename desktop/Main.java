@@ -16,7 +16,7 @@ public class Main implements TelegramEngine.Listener{
  JFrame f=new JFrame("LinkLoopChat");
  AuroraPanel root=new AuroraPanel(new BorderLayout());
  CardLayout cards=new CardLayout();JPanel screens=new JPanel(cards);
- JLabel status=new JLabel(" "),chatTitle=new JLabel("Messaggi salvati"),chatSub=new JLabel("Anteprima LinkLoopChat");
+ JLabel status=new JLabel(" "),chatTitle=new JLabel("Messaggi salvati"),chatSub=new JLabel("Anteprima LinkLoopChat"),pinned=new JLabel("Nessun messaggio fissato"); String replyTo=null; boolean recording=false;
  JTextField apiId=new HintField(),phone=new JTextField("+39"),code=new HintField(),msg=new HintField(),search=new HintField();
  JPasswordField apiHash=new HintPassword(),password=new HintPassword();
  JPanel chatRows=new JPanel(),bubbleBox=new JPanel();
@@ -30,16 +30,16 @@ public class Main implements TelegramEngine.Listener{
  // ================= VERO LIQUID GLASS (come Nexiquar Store) =================
  static void drawAurora(Graphics2D g,int w,int h){
    g.setPaint(new LinearGradientPaint(0,0,w,h,new float[]{0f,.38f,.72f,1f},
-     new Color[]{new Color(0xE6,0xDE,0xFF),new Color(0xD8,0xF4,0xFF),new Color(0xFF,0xE3,0xF1),new Color(0xE2,0xFF,0xEA)}));
+     new Color[]{new Color(0xEE,0xF1,0xF6),new Color(0xE8,0xEF,0xF5),new Color(0xF2,0xEE,0xF4),new Color(0xEA,0xF2,0xEF)}));
    g.fillRect(0,0,w,h);
-   Object[][] blobs={{.08f,.05f,.62f,new Color(0x7C,0x4D,0xFF)},{.95f,.10f,.55f,new Color(0x00,0xC2,0xFF)},
-     {.88f,.48f,.58f,new Color(0xFF,0x4D,0xB8)},{.05f,.62f,.55f,new Color(0x00,0xE0,0xA4)},
-     {.45f,.95f,.65f,new Color(0xFF,0x9E,0x2C)},{.55f,.30f,.42f,new Color(0x4D,0x7C,0xFF)}};
+   Object[][] blobs={{.08f,.05f,.62f,new Color(0x3D,0x5A,0x99)},{.95f,.10f,.55f,new Color(0x2E,0x7D,0xB8)},
+     {.88f,.48f,.58f,new Color(0x6B,0x5B,0x95)},{.05f,.62f,.55f,new Color(0x2E,0x8B,0x7A)},
+     {.45f,.95f,.65f,new Color(0x8A,0x7D,0x6B)},{.55f,.30f,.42f,new Color(0x35,0x4F,0x7A)}};
    for(Object[] b:blobs){
      float cx=(float)b[0]*w,cy=(float)b[1]*h,r=(float)b[2]*Math.max(w,h);Color col=(Color)b[3];
      g.setPaint(new RadialGradientPaint(cx,cy,r,new float[]{0f,.55f,1f},
-       new Color[]{new Color(col.getRed(),col.getGreen(),col.getBlue(),215),
-                   new Color(col.getRed(),col.getGreen(),col.getBlue(),110),
+       new Color[]{new Color(col.getRed(),col.getGreen(),col.getBlue(),92),
+                   new Color(col.getRed(),col.getGreen(),col.getBlue(),42),
                    new Color(col.getRed(),col.getGreen(),col.getBlue(),0)}));
      g.fillOval((int)(cx-r),(int)(cy-r),(int)(2*r),(int)(2*r));
    }
@@ -92,7 +92,7 @@ public class Main implements TelegramEngine.Listener{
        g2.drawImage(blurredAurora,0,0,w,h,(int)sx,(int)sy,(int)(sx+sw),(int)(sy+sh),null);
      }
      Color top,bottom;
-     if(mode==1){top=new Color(0x6A,0x3D,0xE8,215);bottom=new Color(0x00,0x7E,0xC7,215);}
+     if(mode==1){top=new Color(0x6A,0x3D,0xE8,92);bottom=new Color(0x00,0x7E,0xC7,92);}
      else if(mode==3){top=new Color(0x2E,0x9B,0xFF,238);bottom=new Color(0x00,0x5F,0xD6,238);}
      else if(mode==2){top=new Color(0xBF,0xE2,0xFF,150);bottom=new Color(0x8F,0xC8,0xFF,120);}
      else{top=new Color(255,255,255,132);bottom=new Color(240,248,255,92);}
@@ -154,10 +154,10 @@ public class Main implements TelegramEngine.Listener{
      this.size=size;setPreferredSize(new Dimension(size,size));
      String[] p=name.trim().split("\\s+");
      initials=(p[0].substring(0,1)+(p.length>1?p[1].substring(0,1):"")).toUpperCase(Locale.ITALIAN);
-     Color[][] pal={{new Color(0x7C,0x4D,0xFF),new Color(0x00,0xC2,0xFF)},
-       {new Color(0xFF,0x4D,0xB8),new Color(0xFF,0x9E,0x2C)},
-       {new Color(0x00,0xE0,0xA4),new Color(0x00,0x89,0xC7)},
-       {new Color(0x4D,0x7C,0xFF),new Color(0xC2,0x18,0x5B)}};
+     Color[][] pal={{new Color(0x3D,0x5A,0x99),new Color(0x2E,0x7D,0xB8)},
+       {new Color(0x6B,0x5B,0x95),new Color(0x8A,0x7D,0x6B)},
+       {new Color(0x2E,0x8B,0x7A),new Color(0x00,0x89,0xC7)},
+       {new Color(0x35,0x4F,0x7A),new Color(0xC2,0x18,0x5B)}};
      Color[] c=pal[Math.abs(name.hashCode())%pal.length];c1=c[0];c2=c[1];
    }
    protected void paintComponent(Graphics g){
@@ -223,7 +223,7 @@ public class Main implements TelegramEngine.Listener{
      public void componentResized(ComponentEvent e){makeBlurredAurora(root.getWidth(),root.getHeight());root.repaint();}
    });
    screens.setOpaque(false);
-   screens.add(loginScreen(),"login");screens.add(chatScreen(),"chat");
+   screens.add(loginScreen(),"login");screens.add(chatScreen(),"chat"); search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){public void insertUpdate(javax.swing.event.DocumentEvent e){renderChats();}public void removeUpdate(javax.swing.event.DocumentEvent e){renderChats();}public void changedUpdate(javax.swing.event.DocumentEvent e){renderChats();}});
    root.add(screens);f.add(root);
    apiId.setText(cfg.getProperty("api_id",""));apiHash.setText(cfg.getProperty("api_hash",""));
    makeBlurredAurora(1120,720);
@@ -296,9 +296,11 @@ public class Main implements TelegramEngine.Listener{
    JScrollPane cs=new JScrollPane(chatRows);cs.setOpaque(false);cs.getViewport().setOpaque(false);
    cs.setBorder(null);cs.getVerticalScrollBar().setUnitIncrement(16);
    mid.add(cs);left.add(mid);
-   GlassButton back=new GlassButton("Account e accesso",false);
-   back.addActionListener(e->cards.show(screens,"login"));
-   left.add(back,BorderLayout.SOUTH);
+   JPanel lb=new JPanel(new GridLayout(1,3,6,0));lb.setOpaque(false);
+   GlassButton back=new GlassButton("Account",false);back.addActionListener(e->cards.show(screens,"login"));
+   GlassButton prof=new GlassButton("Profilo",false);prof.addActionListener(e->profileDialog());
+   GlassButton set=new GlassButton("Opzioni",false);set.addActionListener(e->settingsDialog());
+   for(GlassButton b:new GlassButton[]{back,prof,set})b.setFont(b.getFont().deriveFont(Font.BOLD,12f));lb.add(back);lb.add(prof);lb.add(set);left.add(lb,BorderLayout.SOUTH);
    p.add(left,BorderLayout.WEST);
    // Conversazione
    GlassPanel right=new GlassPanel(new BorderLayout(0,10),28,0);
@@ -309,28 +311,104 @@ public class Main implements TelegramEngine.Listener{
    chatTitle.setFont(chatTitle.getFont().deriveFont(Font.BOLD,18f));chatTitle.setForeground(TEXT);
    chatSub.setFont(chatSub.getFont().deriveFont(12.5f));chatSub.setForeground(SUB);
    rt.add(chatTitle);rt.add(chatSub);rh.add(rt);
-   right.add(rh,BorderLayout.NORTH);
+   JPanel tools=new JPanel(new FlowLayout(FlowLayout.RIGHT,6,0));tools.setOpaque(false);
+   GlassButton bs=new GlassButton("Cerca",false);bs.addActionListener(e->searchMessages());
+   GlassButton bp=new GlassButton("Profilo",false);bp.addActionListener(e->profileDialog());
+   tools.add(bs);tools.add(bp);rh.add(tools,BorderLayout.EAST);
+   JPanel north=new JPanel(new BorderLayout(0,8));north.setOpaque(false);north.add(rh,BorderLayout.NORTH);
+   GlassPanel pinBox=new GlassPanel(new BorderLayout(),16,0);pinBox.setBorder(new EmptyBorder(7,12,7,12));
+   pinned.setFont(pinned.getFont().deriveFont(12.5f));pinned.setForeground(SUB);pinBox.add(pinned);
+   north.add(pinBox,BorderLayout.SOUTH);right.add(north,BorderLayout.NORTH);
    bubbleBox.setOpaque(false);bubbleBox.setLayout(new BoxLayout(bubbleBox,BoxLayout.Y_AXIS));
    bubbleBox.setBorder(new EmptyBorder(8,4,8,4));
    bubbleScroll=new JScrollPane(bubbleBox);bubbleScroll.setOpaque(false);
    bubbleScroll.getViewport().setOpaque(false);bubbleScroll.setBorder(null);
    bubbleScroll.getVerticalScrollBar().setUnitIncrement(16);
    right.add(bubbleScroll);
-   JPanel composer=new JPanel(new BorderLayout(10,0));composer.setOpaque(false);
+   JPanel composer=new JPanel(new BorderLayout(8,0));composer.setOpaque(false);
+   JPanel cbtns=new JPanel(new FlowLayout(FlowLayout.LEFT,6,0));cbtns.setOpaque(false);
+   GlassButton attach=new GlassButton("Allega",false);attach.addActionListener(e->attachMenu(attach));
+   GlassButton emoji=new GlassButton("Emoji",false);emoji.addActionListener(e->emojiMenu(emoji));
+   cbtns.add(attach);cbtns.add(emoji);composer.add(cbtns,BorderLayout.WEST);
    composer.add(fieldBox(field(msg,"Scrivi un messaggio…")));
    GlassButton send=new GlassButton("Invia",true);
    ActionListener doSend=e->{
      String t=msg.getText().trim();if(t.isEmpty())return;
-     addBubble(t,true);msg.setText("");engine.sendMessage(current,t);
+     addBubble(replyTo==null?t:""+replyTo+"\n"+t,true);replyTo=null;msg.setText("");engine.sendMessage(current,t);
    };
    send.addActionListener(doSend);msg.addActionListener(doSend);
-   composer.add(send,BorderLayout.EAST);right.add(composer,BorderLayout.SOUTH);
+   JPanel east=new JPanel(new FlowLayout(FlowLayout.RIGHT,6,0));east.setOpaque(false);
+   GlassButton mic=new GlassButton("Vocale",false);mic.addActionListener(e->voice(mic));
+   east.add(mic);east.add(send);composer.add(east,BorderLayout.EAST);right.add(composer,BorderLayout.SOUTH);
    p.add(right);
    return p;
  }
+
+ void bubbleMenu(JComponent b,String text,MouseEvent e){
+   JPopupMenu m=new JPopupMenu();
+   JMenu react=new JMenu("Reagisci");for(String r:new String[]{"","️","","","",""}){JMenuItem i=new JMenuItem(r);i.addActionListener(x->addBubble(r+"  reazione al messaggio",true));react.add(i);}m.add(react);
+   JMenuItem rep=new JMenuItem("Rispondi");rep.addActionListener(x->{replyTo=text;msg.setText("");msg.requestFocus();status.setText("Rispondi a: "+text);});m.add(rep);
+   JMenuItem ed=new JMenuItem("Modifica");ed.addActionListener(x->{String v=JOptionPane.showInputDialog(f,"Modifica messaggio",text);if(v!=null&&!v.isBlank())addBubble(v+"  (modificato)",true);});m.add(ed);
+   JMenuItem pin=new JMenuItem("Fissa in alto");pin.addActionListener(x->pinned.setText(""+text));m.add(pin);
+   JMenuItem cp=new JMenuItem("Copia");cp.addActionListener(x->Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(text),null));m.add(cp);
+   JMenuItem del=new JMenuItem("Elimina");del.addActionListener(x->{Container par=b.getParent();if(par!=null){bubbleBox.remove(par);bubbleBox.revalidate();bubbleBox.repaint();}});m.add(del);
+   m.show(b,e.getX(),e.getY());
+ }
+ void attachMenu(JComponent anchor){
+   JPopupMenu m=new JPopupMenu();
+   String[][] items={{"Nexiquar Drive","drive"},{"Foto","foto"},{"Video","video"},{"Documento","documento"},{"Audio","audio"},{"Posizione","posizione"},{"Sondaggio","sondaggio"},{"Contatto","contatto"}};
+   for(String[] it:items){JMenuItem i=new JMenuItem(it[0]);i.addActionListener(x->attach(it[1]));m.add(i);}
+   m.show(anchor,0,-m.getPreferredSize().height);
+ }
+ void attach(String kind){
+   if(kind.equals("drive")){
+     String[] opts={"Scegli un file dal dispositivo","Apri Nexiquar Drive nel browser","Annulla"};
+     int c=JOptionPane.showOptionDialog(f,"Allega da Nexiquar Drive: scegli un file scaricato da Drive oppure apri Drive per scaricarlo.","Nexiquar Drive",0,JOptionPane.INFORMATION_MESSAGE,null,opts,opts[0]);
+     if(c==1){try{Desktop.getDesktop().browse(new java.net.URI("https://nexicloud.netlify.app/drive"));}catch(Exception ex){}}
+     else if(c==0)pickFile("Nexiquar Drive");
+     return;
+   }
+   if(kind.equals("posizione")){addBubble("Posizione condivisa\nApri in mappa (anteprima)",true);return;}
+   if(kind.equals("contatto")){addBubble("Contatto condiviso (anteprima)",true);return;}
+   if(kind.equals("sondaggio")){
+     String q=JOptionPane.showInputDialog(f,"Domanda del sondaggio","Quale opzione preferisci?");if(q==null)return;
+     String a=JOptionPane.showInputDialog(f,"Opzioni separate da virgola","Sì, No");if(a==null)return;
+     addBubble("Sondaggio: "+q+"\n"+a.replace(",","  ·  ")+"\nTocca un'opzione per votare (anteprima)",true);return;
+   }
+   pickFile(switch(kind){case "foto"->"Foto";case "video"->"Video";case "audio"->"Audio";default->"Documento";});
+ }
+ void pickFile(String label){
+   JFileChooser fc=new JFileChooser();fc.setDialogTitle("Allega "+label);
+   if(fc.showOpenDialog(f)==JFileChooser.APPROVE_OPTION){File file=fc.getSelectedFile();
+     addBubble(label+": "+file.getName()+"\n"+Math.max(1,file.length()/1024)+" KB · pronto per l'invio",true);}
+ }
+ void emojiMenu(JComponent anchor){
+   JPopupMenu m=new JPopupMenu();JPanel grid=new JPanel(new GridLayout(0,6,2,2));
+   for(String e:new String[]{"","","️","","","","","","","","",""}){JButton b=new JButton(e);b.addActionListener(x->{msg.setText(msg.getText()+e);m.setVisible(false);});grid.add(b);}
+   m.add(grid);m.addSeparator();
+   JMenuItem st=new JMenuItem("Sticker");st.addActionListener(x->addBubble("Sticker Nexiquar (anteprima)",true));m.add(st);
+   JMenuItem gif=new JMenuItem("GIF");gif.addActionListener(x->addBubble("GIF (anteprima)",true));m.add(gif);
+   m.show(anchor,0,-m.getPreferredSize().height);
+ }
+ void voice(GlassButton mic){
+   recording=!recording;mic.setText(recording?"Stop vocale":"Vocale");
+   if(!recording)addBubble("Messaggio vocale · 0:07  ",true);
+ }
+ void searchMessages(){
+   String q=JOptionPane.showInputDialog(f,"Cerca nei messaggi di questa chat");if(q==null||q.isBlank())return;
+   search.setText(q);addBubble("Ricerca: \""+q+"\" — risultati evidenziati in anteprima",false);
+ }
+ void profileDialog(){
+   JOptionPane.showMessageDialog(f,"LinkLoopChat\nClient Telegram non ufficiale Nexiquar\n\nProfilo, foto, username e bio si sincronizzeranno con Telegram tramite TDLib.","Profilo",JOptionPane.INFORMATION_MESSAGE);
+ }
+ void settingsDialog(){
+   String[] opts={"Notifiche: attive","Privacy e sicurezza","Aspetto: Liquid Glass professionale","Lingua: Italiano","Archiviazione e dati","Account e accesso"};
+   int c=JOptionPane.showOptionDialog(f,"Impostazioni LinkLoopChat","Impostazioni",0,JOptionPane.PLAIN_MESSAGE,null,opts,opts[2]);
+   if(c==5)cards.show(screens,"login");
+ }
  void renderChats(){
    chatRows.removeAll();
-   for(String[] c:chatData){
+   String q=search.getText().trim().toLowerCase(); for(String[] c:chatData){ if(!q.isEmpty()&&!(c[1]+" "+c[2]).toLowerCase().contains(q))continue;
      GlassPanel row=new GlassPanel(new BorderLayout(10,0),22,2);
      row.selected=c[0].equals(current);
      row.setBorder(new EmptyBorder(10,12,10,12));
@@ -358,7 +436,9 @@ public class Main implements TelegramEngine.Listener{
    b.add(t);
    JLabel meta=lbl(mine?"Tu · anteprima":"LinkLoopChat · anteprima",10.5f,
      mine?new Color(255,255,255,205):SUB,false);
-   b.add(meta);line.add(b);bubbleBox.add(line);
+   b.add(meta);
+   b.addMouseListener(new MouseAdapter(){public void mousePressed(MouseEvent e){if(e.isPopupTrigger()||SwingUtilities.isRightMouseButton(e))bubbleMenu(b,text,e);}});
+   line.add(b);bubbleBox.add(line);
    bubbleBox.revalidate();
    SwingUtilities.invokeLater(()->{
      JScrollBar bar=bubbleScroll.getVerticalScrollBar();bar.setValue(bar.getMaximum());
