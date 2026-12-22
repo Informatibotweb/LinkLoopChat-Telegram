@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import os,pathlib,shutil,subprocess,zipfile,tarfile,hashlib
 from PIL import Image,ImageFilter
-ROOT=pathlib.Path(__file__).resolve().parent.parent;WS=ROOT.parent;OUT=WS/'your_files'/'linkloopchat-telegram';BUILD=ROOT/'build';VERSION='1.1.0'
+ROOT=pathlib.Path(__file__).resolve().parent.parent;WS=ROOT.parent;OUT=WS/'your_files'/'linkloopchat-telegram';BUILD=ROOT/'build';VERSION='1.2.0'
 JDK=pathlib.Path.home()/'tools'/'jdk17'/'bin';SDK=pathlib.Path.home()/'tools'/'android-sdk';BT=SDK/'build-tools'/'35.0.0';AJ=SDK/'platforms'/'android-35'/'android.jar'
 def run(c):print('+',' '.join(map(str,c)));subprocess.run([str(x) for x in c],check=True,env={**os.environ,'JAVA_HOME':str(JDK.parent),'PATH':str(JDK)+os.pathsep+os.environ.get('PATH','')})
 def jre(n):b=WS/'nexiquar-drive-app'/'build'/'jre'/n;return [p for p in b.iterdir() if p.is_dir()][0]
@@ -17,7 +17,17 @@ elif api_id!='0' and api_hash:
  cred=gen/'AppCredentials.java'
  cred.write_text('package app.nexiquar.linkloopchat;\npublic final class AppCredentials{public static final int API_ID='+api_id+';public static final String API_HASH="'+api_hash+'";public static boolean embedded(){return API_ID>0&&API_HASH.length()>=16;}private AppCredentials(){}}\n')
  print('Credenziali LinkLoopChat integrate in build (valori non mostrati)')
-cls=BUILD/'classes';cls.mkdir();run([JDK/'javac','-encoding','UTF-8','-cp',ROOT/'lib'/'jna-5.14.0.jar','-d',cls,ROOT/'core'/'TelegramEngine.java',ROOT/'core'/'PendingTdlibEngine.java',ROOT/'core'/'TdlibEngine.java',cred,ROOT/'desktop'/'Main.java'])
+cloud_src=[ROOT/'core'/'cloud'/n for n in ['Json.java','Crypto.java','Tg.java','DriveClient.java']]
+drive_cfg=WS/'nexiquar-drive-app'/'core'/'app'/'nexiquar'/'drive'/'core'/'Config.java'
+if drive_cfg.is_file():
+ cfg_dir=gen/'cloud';cfg_dir.mkdir(parents=True,exist_ok=True)
+ cfg=cfg_dir/'Config.java'
+ cfg.write_text(drive_cfg.read_text().replace('package app.nexiquar.drive.core;','package app.nexiquar.linkloopchat.cloud;'))
+ print('Config Nexiquar Cloud integrata in build (valori non mostrati)')
+else:
+ cfg=ROOT/'core'/'cloud'/'Config.java';print('ATTENZIONE: config Nexiquar Cloud placeholder')
+cloud_src.append(cfg)
+cls=BUILD/'classes';cls.mkdir();run([JDK/'javac' ,'-encoding','UTF-8','-cp',ROOT/'lib'/'jna-5.14.0.jar','-d',cls,ROOT/'core'/'TelegramEngine.java',ROOT/'core'/'PendingTdlibEngine.java',ROOT/'core'/'TdlibEngine.java',cred,ROOT/'desktop'/'Main.java']+cloud_src)
 # fat jar: includi JNA (con libjnidispatch per Linux/Windows)
 import zipfile as _zf
 with _zf.ZipFile(ROOT/'lib'/'jna-5.14.0.jar') as z:
@@ -47,7 +57,7 @@ with zipfile.ZipFile(OUT/f'LinkLoopChat-{VERSION}-Windows-x64.zip','w',zipfile.Z
  for p in wst.rglob('*'):
   if p.is_file():z.write(p,p.relative_to(wst.parent))
 # Android
-out=BUILD/'android';out.mkdir();acls=out/'classes';acls.mkdir();run([JDK/'javac','-encoding','UTF-8','-cp',str(AJ)+os.pathsep+str(ROOT/'lib'/'jna-android-classes.jar'),'-d',acls,ROOT/'core'/'TelegramEngine.java',ROOT/'core'/'PendingTdlibEngine.java',ROOT/'core'/'TdlibEngine.java',cred,ROOT/'android'/'MainActivity.java'])
+out=BUILD/'android';out.mkdir();acls=out/'classes';acls.mkdir();run([JDK/'javac','-encoding','UTF-8','-cp',str(AJ)+os.pathsep+str(ROOT/'lib'/'jna-android-classes.jar'),'-d',acls,ROOT/'core'/'TelegramEngine.java',ROOT/'core'/'PendingTdlibEngine.java',ROOT/'core'/'TdlibEngine.java',cred,ROOT/'android'/'MainActivity.java']+cloud_src)
 cjar=out/'classes.jar';run([JDK/'jar','--create','--file',cjar,'-C',acls,'.']);run([BT/'d8','--lib',AJ,'--min-api','26','--output',out,cjar,ROOT/'lib'/'jna-android-classes.jar'])
 res=out/'res';logo=Image.open(ROOT/'assets'/'icon.png').convert('RGBA')
 for nm,px in {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}.items():
@@ -65,7 +75,7 @@ manifest=out/'AndroidManifest.xml';manifest.write_text('''<?xml version="1.0" en
 <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
 <provider android:name=".MainActivity$FileProvider" android:authorities="app.nexiquar.linkloopchat.files" android:exported="false" android:grantUriPermissions="true"/></application></manifest>''')
 run([BT/'aapt2','compile','--dir',res,'-o',out/'res.zip']);unsigned=out/'unsigned.apk'
-run([BT/'aapt2','link','-o',unsigned,'-I',AJ,'--manifest',manifest,'--min-sdk-version','26','--target-sdk-version','35','--version-code','13','--version-name',VERSION,out/'res.zip'])
+run([BT/'aapt2','link','-o',unsigned,'-I',AJ,'--manifest',manifest,'--min-sdk-version','26','--target-sdk-version','35','--version-code','14','--version-name',VERSION,out/'res.zip'])
 with zipfile.ZipFile(unsigned,'a',zipfile.ZIP_DEFLATED) as z:
  z.write(out/'classes.dex','classes.dex')
  for abi,src in [('arm64-v8a','android-arm64'),('armeabi-v7a','android-arm'),('x86_64','android-x64')]:
