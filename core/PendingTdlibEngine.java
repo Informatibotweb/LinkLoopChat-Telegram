@@ -32,6 +32,7 @@ public final class PendingTdlibEngine implements TelegramEngine {
  private void savedMessages(){
   l.onMessages("saved",Arrays.asList(
    "Benvenuto in LinkLoopChat",
+   "Tu: ciao",
    "Tu: Allega da Nexiquar Drive, foto, video, documenti e audio",
    "Vocali, posizione, sondaggi, sticker e GIF dal pulsante allega",
    "Tu: Tasto destro su un messaggio: reazioni, rispondi, modifica, fissa",
